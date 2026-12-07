@@ -9,7 +9,13 @@
 <meta name="apple-mobile-web-app-title" content="学习教练">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./favicon.png">
-<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="apple-touch-startup-image" href="./splash-1170x2532.png" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3)">
+<link rel="apple-touch-startup-image" href="./splash-1179x2556.png" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3)">
+<link rel="apple-touch-startup-image" href="./splash-1290x2796.png" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3)">
+<link rel="apple-touch-startup-image" href="./splash-828x1792.png" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:2)">
+<link rel="apple-touch-startup-image" href="./splash-750x1334.png" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2)">
 <title>学习教练 · 只讲怎么学</title>
 <style>
 :root{
@@ -301,6 +307,18 @@ input:focus,select:focus{border-color:var(--accent)}
 .mini:active{border-color:var(--accent)}
 #faqDetail .ans{white-space:pre-wrap;font-size:14px;line-height:1.75;color:#cfd7e3;margin:12px 0}
 .art b{font-weight:500;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+<style id="iosfix">
+@supports(padding:max(0px)){
+  body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+  .hdr{padding-top:env(safe-area-inset-top)}
+  .composer,.inbar{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+}
+html{-webkit-text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent}
+input,textarea{font-size:16px!important}
+.sheet{max-height:calc(100vh - env(safe-area-inset-top) - 12px)}
+@supports(height:100dvh){.sheet{max-height:calc(100dvh - env(safe-area-inset-top) - 12px)}}
 </style>
 </head>
 <body>
@@ -759,6 +777,15 @@ window.addEventListener('beforeinstallprompt',function(e){
 (function(){
   const btn=document.getElementById('btnInstall');
   if(!btn) return;
+  // 已经是独立应用（iOS 主屏幕 / 安卓桌面 / 电脑窗口）就不必再装
+  const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+                     || window.navigator.standalone === true;
+  if(standalone){
+    btn.textContent='已安装为独立应用 ✓';
+    btn.disabled=true;
+    const n=document.getElementById('instNote');
+    if(n) n.textContent='当前就是独立应用模式，全屏打开、没有地址栏。';
+  }
   btn.onclick=async function(){
     const ua=navigator.userAgent||'';
     const isIOS=/iPhone|iPad|iPod/.test(ua);
@@ -782,7 +809,7 @@ window.addEventListener('beforeinstallprompt',function(e){
 })();
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.4';
+const APP_VER='1.3.5';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
