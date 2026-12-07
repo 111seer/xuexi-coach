@@ -624,7 +624,7 @@ function bubble(){
 
 
 /* ============ 检索（前端 BM25，与 tools/build_kb.py 同算法） ============ */
-const IDX = window.__IDX__ || {chunks:[],df:{},N:0,avg_len:1};
+let IDX = window.__IDX__ || {chunks:[],df:{},N:0,avg_len:1};
 
 function tk(text){
   const out=[]; text=(text||'').toLowerCase();
@@ -782,7 +782,7 @@ window.addEventListener('beforeinstallprompt',function(e){
 })();
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.3';
+const APP_VER='1.3.4';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1124,7 +1124,17 @@ function renderStage(){
 }
 
 async function loadKB(){
-  const arr = (typeof window.__KBTEXT__!=='undefined'?window.__KBTEXT__:[]);
+  // 资料是异步到的：每次进来都把最新数据挂上（早先 const 取成空数组会一直显 0 篇）
+  KBDATA = (typeof window.__KBTEXT__!=='undefined'?window.__KBTEXT__:[]);
+  if(window.__IDX__) IDX = window.__IDX__;
+  const arr = KBDATA;
+  // 资料到了，把已打开的知识库面板重画一遍
+  try{
+    var sh=document.querySelector('#sheetKB');
+    if(sh && sh.classList.contains('on') && typeof kbChips==='function'){
+      kbChips(); if(typeof kbRender==='function') kbRender();
+    }
+  }catch(e){}
   const w = arr.reduce((n,a)=>n+(a.n||0),0) || (window.__TOTAL__||0);
   const el2=$('#kbLine');
   if(el2) el2.textContent = w ? (arr.length?arr.length+' 篇 · ':'')+(w/10000).toFixed(1)+' 万字带学生经验' : '—';
@@ -1700,7 +1710,7 @@ $('#reportBody').addEventListener('click',function(e){
 });
 
 // 知识库
-const KBDATA = (typeof window.__KBTEXT__!=='undefined'?window.__KBTEXT__:[]);
+let KBDATA = (typeof window.__KBTEXT__!=='undefined'?window.__KBTEXT__:[]);
 const KB_CATS = ['全部','心态','方法','习惯','规划','误区'];
 const KB_PROBS = ['全部','提不起劲、没动力','焦虑、怕考不上','内耗、反复自责','拖延、开始不了',
   '手机和环境干扰','时间不够、排不开','学不进去、专注不了','记不住、背了就忘','课听不懂、跟不上',
