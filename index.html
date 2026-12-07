@@ -839,7 +839,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.15';
+const APP_VER='1.3.16';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1161,7 +1161,7 @@ async function go(){
         const bad=(chk||'').split('\n').map(x=>x.replace(/^[-•*\s]+/,'').trim())
                     .filter(x=>x && !/^OK$/i.test(x) && x.length>6);
         if(bad.length){
-          acc+='\n\n<sub>⚠ 下面这句资料里没有直接依据，供参考：'+bad.slice(0,2).join('；')+'</sub>';
+          acc+='\n\n※ 下面这句资料里没有直接依据，供参考：'+bad.slice(0,2).join('；');
           b.innerHTML=md(acc);
         }
       }catch(e){}
