@@ -198,6 +198,13 @@ input:focus,select:focus{border-color:var(--accent)}
 .ritem p{margin:0;font-size:13px;line-height:1.8;color:var(--mid)}
 .ritem p+p{margin-top:6px}
 .ritem b{color:#cfd8e6;font-weight:600}
+.dimrow{display:flex;align-items:center;gap:10px;margin:9px 0;font-size:12.5px;color:var(--mid)}
+.dimrow span{flex:0 0 34px;color:var(--dim)}
+.dimbar{flex:1;height:6px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden}
+.dimbar i{display:block;height:100%;border-radius:99px;
+  background:linear-gradient(90deg,rgba(127,168,217,.85),rgba(46,230,168,.8))}
+.dimrow b{flex:0 0 26px;text-align:right;color:#cfd8e6;font-weight:600}
+.finding{color:var(--dim)}
 .sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
 .scell{background:var(--panel2);border:1px solid transparent;border-radius:10px;
   padding:8px 10px;display:flex;align-items:center;gap:6px}
@@ -605,9 +612,11 @@ function md(s){
 
 
 // 开屏金句：一轮内不重复，用完重新洗
-const QS = (typeof window.__QUOTES__!=='undefined'?window.__QUOTES__:[]);
+let QS = [];
+function qsSync(){ QS = (typeof window.__QUOTES__!=='undefined'?window.__QUOTES__:[]); }
 const QKEY='xww_qbag', QSEEN='xww_qseen';
 function pickQuote(){
+  qsSync();
   if(!QS.length) return null;
   let bag=[]; try{ bag=JSON.parse(localStorage.getItem(QKEY)||'[]'); }catch(e){ bag=[]; }
   if(!Array.isArray(bag) || !bag.length){
@@ -839,7 +848,7 @@ window.addEventListener('beforeinstallprompt',function(e){
 })();
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.7';
+const APP_VER='1.3.8';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1177,7 +1186,7 @@ function stageSummary(p){
 function renderStage(){
   const p={subj:readScores()};
   const r=stageSummary(p);
-  const box=$('#stgBox'); if(!box) return;
+  const box=$('#stgHint'); if(!box) return;
   if(!r.total){ box.textContent='填完分数，这里会显示你属于哪一段、哪几科最拖后腿。'; return; }
   let html='合计 <b>'+r.total+'</b> 分，属于 <b>'+r.totalStage+'</b>';
   if(r.low.length) html+='；低分段科目：<b>'+r.low.join('、')+'</b>，先打基础';
@@ -1643,7 +1652,7 @@ function reportHTML(){
      METHOD.map(function(x,i){return '<p>'+(i+1)+'. '+x+'</p>';}).join('')+'</div>';
 
   const miss=[];
-  CHK.forEach(function(x,i){ if(chkAns[i]===0) miss.push({x:x,pending:true}); });
+  CHK_().forEach(function(x,i){ if(chkAns[i]===0) miss.push({x:x,pending:true}); });
   if(miss.length){
     h+='<div class="rsect">X、规划清单里你没做到的（'+miss.length+' 条，附原文要点）</div>';
     miss.slice(0,12).forEach(function(m){
@@ -1680,11 +1689,12 @@ function saveDiag(){
 }
 
 let chkAns={};
-const CHK=(typeof window.__CHECK__!=='undefined'?window.__CHECK__:[]);
+/* 规划清单也是异步到的：用时现取，别在解析期捕获空数组 */
+function CHK_(){ return (typeof window.__CHECK__!=='undefined'?window.__CHECK__:[]); }
 function renderChecklist(){
-  if(!CHK.length) return '';
+  if(!CHK_().length) return '';
   let last=null,html='<div class="rsect">规划清单：按规划篇的 36 条逐条核对</div>';
-  CHK.forEach(function(x,i){
+  CHK_().forEach(function(x,i){
     if(x.c!==last){ html+='<div class="cksec">'+x.c+'</div>'; last=x.c; }
     const v=chkAns[i];
     html+='<div class="ckitem"><div class="ckt">'+esc(x.act||x.s)+'</div>'+
@@ -1721,7 +1731,7 @@ function renderDiag(){
   }).length;
   box.innerHTML += renderChecklist();
   const done=Object.keys(chkAns).length;
-  const st=$('#diagStep'); if(st) st.textContent=answered+'/'+DIAG_SHOW.length+' 题 · 规划清单 '+done+'/'+CHK.length;
+  const st=$('#diagStep'); if(st) st.textContent=answered+'/'+DIAG_SHOW.length+' 题 · 规划清单 '+done+'/'+CHK_().length;
 }
 
 
@@ -1750,7 +1760,7 @@ $('#diagBody').addEventListener('click',function(e){
   const done=Object.keys(chkAns).length;
   const st=$('#diagStep'); if(st){
     const ans=DIAG_SHOW.filter(function(d){const v=diagAns[d.id];return d.multi?!!(v&&v.list&&v.list.length):!!(v&&v.k!=null);}).length;
-    st.textContent=ans+'/'+DIAG_SHOW.length+' 题 · 规划清单 '+done+'/'+CHK.length;
+    st.textContent=ans+'/'+DIAG_SHOW.length+' 题 · 规划清单 '+done+'/'+CHK_().length;
   }
 });
 $('#diagSubmit').onclick=function(){
@@ -2011,9 +2021,11 @@ $('#kbBack').onclick=()=>{
 
 
 // 常见疑问
-const FAQS=window.__FAQ__||[];
+let FAQS=[];
+function faqSync(){ FAQS = (window.__FAQ__||[]).slice(); }
 let faqShown=[], faqLast=[];
 function faqPick(n){
+  faqSync();
   let pool=FAQS.slice();
   if(faqLast.length && pool.length>n){
     const exclude=new Set(faqLast.map(f=>f.q));
@@ -2072,7 +2084,7 @@ $('#saveCfg').onclick=()=>{
   const key=$('#apiKey').value.trim();
   const base=$('#baseUrl').value.trim()||DEF_BASE;
   const model=$('#model').value.trim()||DEF_MODEL;
-  setCfg({base_url:base,api_key:key,model:model,temperature:tempGet()});
+  setCfg(Object.assign({}, cfg(), {base_url:base,api_key:key,model:model,temperature:tempGet()}));
   $('#baseUrl').value=base; $('#model').value=model;
   $('#sheetCfg').classList.remove('on');
   if(!key){ toast('还没填 API Key，填完再点保存'); $('#sheetCfg').classList.add('on'); }
