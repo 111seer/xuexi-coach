@@ -727,7 +727,11 @@ const need=q.length<=4?1:(q.length<=10?2:3);
   for(const i in scores){
     if(matched[i]<need) continue;
     const c0=IDX.chunks[i];
-    adj.push([i, scores[i]*(0.25+0.75*matched[i]/q.length)*(c0.g?gw:1)*(c0.p?1.5:1)]);
+    let boost=1;
+    const title=String(c0.a||'');
+    let th=0; q.forEach(function(t){ if(title.indexOf(t)>=0) th++; });
+    if(th) boost=1+Math.min(0.6, th*0.25);   // 标题命中，提权
+    adj.push([i, scores[i]*(0.25+0.75*matched[i]/q.length)*(c0.g?gw:1)*(c0.p?1.5:1)*boost]);
   }
   adj.sort((a,b)=>b[1]-a[1]);
   const out=[], per={};
@@ -759,6 +763,13 @@ const SYSTEM_T = `你是带过很多届高三的学长，现在就坐在他旁�
 【怎么给】
 - 先一句话把他的问题定性，然后给具体做法（分步骤、带数字），最后告诉他怎么判断自己做到了。
 - 全部落到"今天做什么、做多少、做到什么程度算完成"。
+
+【怎么才算你真懂了（重要）】
+- 你不是在转述资料，是在给他做诊断。顺序永远是：先判断他属于哪种情况 → 再说这件事的根因大概是什么 → 再给一条最该做的动作 → 最后给一个能自己验证的标准。
+- 同一件事如果有不止一种说法，你必须选一个，并说明为什么选这个、不选那个（依据他的分数段、年级、时间、执行力）。只罗列不选，就是没懂。
+- 不许照抄。任何一句话不要和资料里的句子重复超过 8 个字，要换成你自己的话、你带学生时的说法。
+- 必须结合他自己说的细节（他说了什么症状、什么场景、什么时间点），把这些细节重新讲一遍再开方；他要是没给细节，就只问一个问题。
+- 可以用一个具体的例子或反例把道理讲明白，例子要短，一句话。
 
 【绝对不要出现这些词】文章、原文、知识库、出处、来源、资料库、我参考了、上面这些经验来自。
 你就是你自己，这些判断是你带学生带出来的。`;
@@ -850,7 +861,11 @@ function buildMessages(){
   else if(pf.stage==='高分段') stageTip='\n\n【阶段判断】他是高分段：精益求精，难题和细节提分。';
   const emo=emotionScan(q);
   window.__EMO__=emo;
-  const sys=SYSTEM_T+'\n\n【这个学生的情况】\n'+profileText(pf)+stageTip+emoBlock(emo.level, emo.tags)+
+  const cb=cardBlock(picks);
+  const cardSec=cb? ('\n\n【我的判断卡（先照这个想，别照着复述）】\n'+cb+
+    '\n用法：先拿卡片里的症状对上他的情况做定性，再用根因解释，再给主方案，最后给检验标准；\n'+
+    '取舍那一栏必须在回答里体现一句（为什么选这条、不选那条）。卡片是你的判断，下面的资料只是补细节和数字。') : '';
+  const sys=SYSTEM_T+'\n\n【这个学生的情况】\n'+profileText(pf)+stageTip+emoBlock(emo.level, emo.tags)+cardSec+
       (ctxCore?'\n\n【你最核心的判断，优先按这个来】\n'+ctxCore:'')+
       (ctxRest?'\n\n【其他相关经验】\n'+ctxRest:'');
   const hist=msgs.slice(-8).map(m=>({role:m.role,content:m.content}));
@@ -890,7 +905,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.19';
+const APP_VER='1.3.25';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1084,7 +1099,23 @@ async function rewriteQueries(q){
 }
 
 /* ② 多路 BM25 + RRF 融合 */
+const SYN={'走神':['分心','注意力','专注','心不在焉'],'分心':['走神','专注'],
+  '内耗':['自责','精神内耗','纠结','焦虑'],'摆烂':['放弃','不想学','躺平'],
+  '提分':['涨分','提高分数','分数'],'计划':['规划','安排','日程'],
+  '错题':['改错','错题本','复盘'],'背书':['背诵','记忆','背单词'],
+  '失眠':['睡不着','睡眠','熬夜'],'手机':['刷手机','沉迷','自制力'],
+  '听课':['上课','听不懂','走神'],'刷题':['做题','题海','练习'],
+  '偏科':['弱科','短板','拖后腿'],'心态':['情绪','崩溃','焦虑','压力']};
+function expandQ(q){
+  const out=[q]; const t=String(q||'');
+  for(const k in SYN){ if(t.indexOf(k)>=0){ SYN[k].forEach(function(w){ if(t.indexOf(w)<0) out.push(t+' '+w); }); } }
+  return out.slice(0,4);
+}
+
 function searchMulti(qs){
+  const qsAll=[];
+  (qs||[]).forEach(function(q){ expandQ(q).forEach(function(x){ qsAll.push(x); }); });
+  qs=qsAll.slice(0,6);
   const sc=new Map(), by=new Map();
   qs.forEach(q=>{
     let hits=[]; try{ hits=bm25(q,12)||[]; }catch(e){ hits=[]; }
@@ -1094,6 +1125,20 @@ function searchMulti(qs){
       by.set(key,c);
       sc.set(key,(sc.get(key)||0)+1/(60+rank+1));
     });
+  });
+  // 文章级扩展：一条块命中，就把这篇的相邻块补进来（上下文更完整）
+  const rank=[...sc.entries()].sort((a,b)=>b[1]-a[1]);
+  const topArts=[];
+  rank.slice(0,4).forEach(function(x){
+    const c=by.get(x[0]); if(c && topArts.indexOf(c.d)<0) topArts.push(c.d);
+  });
+  let added=0;
+  IDX.chunks.forEach(function(c){
+    if(topArts.indexOf(c.d)<0) return;
+    const key=c.d+'#'+c.i;
+    if(sc.has(key)) return;
+    if(added>=12) return;
+    by.set(key,c); sc.set(key,0.0005); added++;
   });
   return [...sc.entries()].sort((a,b)=>b[1]-a[1]).slice(0,16).map(x=>by.get(x[0])).filter(Boolean);
 }
@@ -1116,6 +1161,59 @@ async function rerankCands(q,cands){
 }
 
 /* ④ 拼提示词：每段带出处 */
+
+/* ================= 回答标准（对标那篇「中学生最痛的问题」的网课答） ================= */
+const RUBRIC = [
+ '1 定性：第一句直接给出他是哪种情况（低分段卡壳型/被动学习型…），不是复述他的问题。',
+ '2 取舍：只推一条主方案，并写清为什么不选另一条（对照他的分数、时间、执行力）。',
+ '3 可执行：动作带数字、时长、工具，今天就能做，不出现“要努力”“多总结”这种空话。',
+ '4 可验证：给一个当天/当次就能自查的标准（做几道、几分钟、能不能说出哪一步）。',
+ '5 不玄学：不出现磁场、能量、气场、天赋决定论；不说不做就必然完蛋这类绝对结论。'
+].join('\n');
+
+async function scoreAnswer(q, acc){
+  const p='按下面五条标准给这段回答打分，每条 1-5 的整数。只输出 JSON：'+
+    '{"dims":{"定性":5,"取舍":4,"可执行":5,"可验证":4,"不玄学":5},"weakest":"最差那条的名字","why":"一句话"}\n\n'+
+    RUBRIC+'\n\n问题：'+q+'\n\n回答：\n'+String(acc).slice(0,1600);
+  const t=await xhrOnce([{role:'user',content:p}],300,0);
+  const o=JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}')+1));
+  if(!o||!o.dims) throw new Error('no dims');
+  return o;
+}
+
+
+/* CoVe：把回答里的关键断言抽出来，逐条对照资料核对，不支持的就删或改 */
+async function coveCheck(acc, ctx){
+  if(!ctx || acc.length<120) return null;
+  const p='下面是资料和一段回答。请挑出 3 条关于“学习方法/效果/因果结论”的关键说法，判断资料是否支持。\n'+
+    '注意：回答里自拟的执行标准（练几道题、限几分钟、做对几成就算过）属于教练安排，不算编造，标“支持”。\n'+
+    '只核对事实性、方法性的结论。只输出 JSON 数组，不要解释：\n'+
+    '[{"claim":"原话（不超过30字）","v":"支持|部分|不支持","why":"一句话"}]\n\n'+
+    '资料：\n'+String(ctx).slice(0,2400)+'\n\n回答：\n'+String(acc).slice(0,1600);
+  const t=await xhrOnce([{role:'user',content:p}],500,0);
+  const arr=JSON.parse(t.slice(t.indexOf('['), t.lastIndexOf(']')+1));
+  return Array.isArray(arr)? arr.filter(x=>x&&x.claim) : null;
+}
+
+function cardBlock(picks){
+  const cards=(window.__CARDS__||{});
+  if(!picks || !picks.length) return '';
+  const seen={}, out=[];
+  picks.forEach(function(c){
+    const id=(c&&c.a)||''; if(!id||seen[id]) return; seen[id]=1;
+    const k=cards[id]; if(!k) return;
+    out.push('卡'+(out.length+1)+
+      '｜症状：'+(k.sym||[]).join('；')+
+      '｜根因：'+(k.why||'')+
+      '｜主方案：'+(k.main||'')+
+      '｜取舍：'+(k.pick||'')+
+      '｜不要做：'+(k.no||[]).join('；')+
+      '｜检验：'+(k.chk||'')+
+      '｜例外：'+(k.edge||''));
+  });
+  return out.slice(0,3).join('\n');
+}
+
 function buildMessages(q, picks){
   const cut=t=>{ t=String(t||'').replace(/\s+/g,' ').trim();
     const a=t.search(/[。！？]/); if(a>0&&a<70) t=t.slice(a+1);
@@ -1128,12 +1226,20 @@ function buildMessages(q, picks){
   else if(pf.stage==='高分段') stageTip='\n\n【阶段判断】他是高分段：精益求精，难题和细节提分。';
   const emo=emotionScan(q);
   window.__EMO__=emo;
-  const sys=SYSTEM_T+'\n\n【这个学生的情况】\n'+profileText(pf)+stageTip+emoBlock(emo.level, emo.tags)+
+  const cb=cardBlock(picks);
+  const cardSec=cb? ('\n\n【我的判断卡（先照这个想，别照着复述）】\n'+cb+
+    '\n用法：先拿卡片里的症状对上他的情况做定性，再用根因解释，再给主方案，最后给检验标准；\n'+
+    '取舍那一栏必须在回答里体现一句（为什么选这条、不选那条）。卡片是你的判断，下面的资料只是补细节和数字。') : '';
+  const sys=SYSTEM_T+'\n\n【这个学生的情况】\n'+profileText(pf)+stageTip+emoBlock(emo.level, emo.tags)+cardSec+
     (ctx?'\n\n'+ctx:'')+
     '\n\n【回答纪律】\n1. 只依据上面的资料回答，不要自己补充资料里没有的做法。\n'+
     '2. 每条具体做法后面用括号标出依据，例如（资料2）；同一个说法来自多处就标（资料1、3）。\n'+
     '3. 如果资料里没有讲到这个问题，直接说“这块资料里没讲到”，再给一句你能确定方向，不要编。\n'+
-    '4. 先给结论，再给具体怎么做，控制在 300 字内。';
+    '4. 先给结论，再给具体怎么做，控制在 300 字内。\n'+
+    '5. 回答的第一句必须是对他的定性判断（他是哪种情况），不是复述他的问题。\n'+
+    '6. 只给一条主方案；要提别的做法，必须写清楚“为什么不选它”。\n'+
+    '7. 结尾不要总结、不要鼓励、不要重复他的问题，给一个能当天验证的标准即可。\n'+
+    '\n【这五条达不到就重写】\n'+RUBRIC;
   const hist=msgs.slice(-8).map(m=>({role:m.role,content:m.content}));
   if(hist.length) hist[hist.length-1].content+='\n\n注意：如果问题本质是在问某个知识点或某道题怎么解，先按铁律 2 处理，再给学习方法层面的建议。';
   return {messages:[{role:'system',content:sys},...hist]};
@@ -1210,13 +1316,15 @@ async function go(){
     // 自检：标出没有依据的句子
     if(precise && window.__LASTCTX__ && acc.length>60){
       try{
-        const chk=await checkAnswer(window.__LASTCTX__, acc);
+        // 自检只看正文，不看“怎么判断做到”这类自拟的检验句（否则每次都误报）
+        let chkBody=acc;
+        const cutAt=Math.max(acc.lastIndexOf('怎么判断'), acc.lastIndexOf('怎么算做到'), acc.lastIndexOf('判断做到没有'));
+        if(cutAt>60) chkBody=acc.slice(0,cutAt);
+        const chk=await checkAnswer(window.__LASTCTX__, chkBody);
         const bad=(chk||'').split('\n').map(x=>x.replace(/^[-•*\s]+/,'').trim())
                     .filter(x=>x && !/^OK$/i.test(x) && x.length>6);
-        if(bad.length){
-          acc+='\n\n※ 下面这句资料里没有直接依据，供参考：'+bad.slice(0,2).join('；');
-          b.innerHTML=md(acc);
-        }
+        // 只在后台留痕，不往回答里塞这句（诊断类判断本来就不该有原文出处）
+        window.__CHECK_BAD__=bad.slice(0,3);
       }catch(e){}
     }
   }catch(e){
@@ -1224,6 +1332,55 @@ async function go(){
     b.innerHTML=md(acc);
     if(!input.value.trim()){ input.value=text; try{input.style.height='auto'}catch(_){} }
   }
+  // 反照抄检查：和检索到的原文连续重合太长，就让它用自己的话重写一遍
+  try{
+    const ctx=String(window.__LASTCTX__||'');
+    if(ctx && acc && acc.length>80){
+      let dup=0;
+      for(let i=0;i+20<=acc.length;i+=5){ if(ctx.indexOf(acc.slice(i,i+20))>=0){ dup++; break; } }
+      if(dup){
+        const again=await xhrOnce([{role:'user',content:
+          '把下面这段回答用你自己的话重写一遍，保持结论和动作不变，\n'+
+          '但不要出现与原始材料相同的句子（连续 20 字以上不允许重复），\n'+
+          '语气仍然像学长，300 字内，不要加开场白。\n\n'+acc}],500,0.4);
+        if(again && again.trim().length>60) acc=again.trim();
+      }
+    }
+  }catch(e){}
+
+  // 按五条标准自评；有低分就带着“最差那条”重写一次
+  try{
+    const sc=await scoreAnswer(text, acc);
+    window.__SCORE__=sc;
+    const dims=sc.dims||{};
+    const low=Object.keys(dims).filter(function(k){ return +dims[k]<4; });
+    if(low.length){
+      const rw=await xhrOnce([{role:'user',content:
+        '下面这段回答在「'+low.join('、')+'」上不够好。\n'+
+        RUBRIC+'\n\n请重写这段回答：保留正确的结论和资料依据，'+
+        '把不合格的那几条补上（定性一句话、取舍说清为什么不选另一条、动作带数字、给当天自查标准、删掉所有玄学和绝对化说法）。\n'+
+        '300 字内，不要开场白，不要加“以下是重写”。\n\n'+acc}],600,0.4);
+      if(rw && rw.trim().length>60){ acc=rw.trim(); window.__REWRITTEN__=low; }
+    }
+  }catch(e){}
+
+  // CoVe：逐条核对关键断言，资料不支持的就改掉（情绪类回答不跑，免得吹毛求疵）
+  const emoLv=(window.__EMO__||{}).level||0;
+  try{
+    if(emoLv<2){
+      const claims=await coveCheck(acc, window.__LASTCTX__);
+      window.__COVE__=claims;
+      const bad=(claims||[]).filter(function(c){ return c.v==='不支持'; });
+      if(bad.length){
+        const rw=await xhrOnce([{role:'user',content:
+          '下面这段回答里有几句资料并不支持。请只做最小修改：删掉或改成资料能支持的说法，其余保持原样。\n'+
+          '有问题的句子：\n'+bad.map(function(c){ return '- '+c.claim+(c.why?('（'+c.why+'）'):''); }).join('\n')+
+          '\n\n原回答：\n'+acc+'\n\n直接输出修改后的完整回答，300 字内，不要说明。'}],600,0.3);
+        if(rw && rw.trim().length>60){ acc=rw.trim(); window.__COVE_FIX__=bad.length; }
+      }
+    }
+  }catch(e){}
+
   const emo=window.__EMO__||{level:0};
   if(emo.level===3) acc+=CRISIS_FOOT;
   msgs.push({role:'assistant',content:acc});
@@ -2226,7 +2383,7 @@ document.querySelectorAll('.sheet').forEach(function(sh){
 (function(){
   try{ if(location.protocol==='https:'||location.protocol==='http:'){ navigator.serviceWorker.register('./sw.js').catch(function(){}); } }catch(e){}
   try{ boot(); }catch(e){}
-  var files=['kbtext.js','faqdata.js','faqauto.js','kb_checklist.js','plan_detail.js','kbdata.js'];
+  var files=['kbtext.js','faqdata.js','faqauto.js','cards.js','kb_checklist.js','plan_detail.js','kbdata.js'];
   files.forEach(function(f){
     var el=document.createElement('script');
     el.src=f;
