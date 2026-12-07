@@ -839,7 +839,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.14';
+const APP_VER='1.3.15';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1105,13 +1105,27 @@ async function go(){
   if(busy && Date.now()-(window.__busyAt||0)>90000){ busy=false; send.disabled=false; }  // 卡死自愈
   if(busy){ toast('上一个问题还在回答，稍等一下'); return; }
   if(!text)return;
-  const c=cfg();
+  let c=cfg();
+  // 地址/模型缺失但 Key 有：直接补默认并写回，不用再让用户去点保存
+  if(c.api_key && (!c.base_url || !c.model)){
+    c=Object.assign({}, c, {base_url:c.base_url||'https://api.deepseek.com/v1',
+                            model:c.model||'deepseek-chat'});
+    setCfg(c);
+  }
+  // 页面输入框里刚填了 Key 但没点保存：这里兜一次，直接存
+  const typedKey=($('#apiKey')&&$('#apiKey').value||'').trim();
+  if(!c.api_key && typedKey){
+    c=Object.assign({}, c, {api_key:typedKey,
+        base_url:($('#baseUrl').value||'').trim()||'https://api.deepseek.com/v1',
+        model:($('#model').value||'').trim()||'deepseek-chat'});
+    setCfg(c);
+  }
   if(!c.api_key || !c.base_url){
     fillCfg();
     $('#baseUrl').value=c.base_url||'https://api.deepseek.com/v1';
     $('#model').value=c.model||'deepseek-chat';
     $('#sheetCfg').classList.add('on');
-    toast(!c.api_key?'先把 API Key 填上，点底部「保存」':'先点「保存」把设置存下来');
+    toast('先把 API Key 填上，点底部「保存」');
     return;
   }
   busy=true;window.__busyAt=Date.now();send.disabled=true;
