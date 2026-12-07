@@ -89,6 +89,11 @@ header h1{white-space:nowrap}
   background:transparent;border:1px solid rgba(201,174,121,.22);color:#b6a583;
   font:inherit;font-size:11.5px;letter-spacing:.04em;cursor:pointer}
 .suplink:active{background:rgba(201,174,121,.1);color:#e8ddc6;border-color:rgba(201,174,121,.45)}
+.faqsearch{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--fg);
+  border-radius:10px;padding:9px 12px;font:inherit;font-size:14px;outline:none;margin:2px 0 8px}
+.faqsearch:focus{border-color:var(--accent)}
+.faqchips{margin-bottom:8px}
+.faqhint{font-size:11.5px;color:var(--dim);margin:0 0 8px}
 .verrow{display:flex;align-items:center;justify-content:space-between;gap:12px;
   background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 13px;
   font-size:13px;color:var(--mid)}
@@ -511,10 +516,15 @@ input,textarea{font-size:16px}
       <h3 id="faqTitle">常见疑问</h3>
       <button class="mini" id="faqRefresh">换一批</button>
     </div>
+    <input id="faqSearch" class="faqsearch" type="search" placeholder="搜关键词：走神 / 计划 / 数学 / 崩溃…" autocomplete="off">
+    <div id="faqChips" class="chips faqchips"></div>
+    <div class="faqhint" id="faqHint"></div>
     <div id="faqList"></div>
+    <button class="btn ghost" id="faqMore" style="margin-top:10px;display:none">显示更多</button>
     <div id="faqDetail" style="display:none">
       <div class="q" id="faqDq" style="font-size:15px;font-weight:600;margin-top:4px"></div>
       <div class="ans" id="faqDa"></div>
+      <button class="mini" id="faqArt" style="display:none;margin-bottom:10px">看这一篇的完整内容 →</button>
       <button class="btn ghost" id="faqBack">← 返回列表</button>
     </div>
     <button class="btn ghost" id="closeFaq" style="margin-top:12px">关闭</button>
@@ -890,7 +900,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.17';
+const APP_VER='1.3.18';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -2102,6 +2112,39 @@ $('#kbBack').onclick=()=>{
 var FAQS=[];
 function faqSync(){ FAQS = (window.__FAQ__||[]).slice(); }
 let faqShown=[], faqLast=[];
+let FAQ_POOL=[], FAQ_SHOWN=[], FAQ_CAT='全部', FAQ_Q='', FAQ_N=30;
+
+function faqLoad(){
+  faqSync();
+  const auto=(window.__FAQ_AUTO__||[]);
+  if(!auto.length) return FAQS.slice();
+  const seen={}, out=[];
+  FAQS.concat(auto).forEach(function(f){
+    const k=String(f.q||'').replace(/\s+/g,'').slice(0,14);
+    if(!k||seen[k]) return; seen[k]=1; out.push(f);
+  });
+  return out;
+}
+function faqMatch(f){
+  if(FAQ_CAT!=='全部' && (f.c||'')!==FAQ_CAT) return false;
+  if(!FAQ_Q) return true;
+  const q=FAQ_Q.toLowerCase();
+  return (f.q||'').toLowerCase().indexOf(q)>=0 || (f.a||'').toLowerCase().indexOf(q)>=0;
+}
+function faqRenderList(reset){
+  if(reset){ FAQ_N=30; }
+  const pool=FAQ_POOL.filter(faqMatch);
+  FAQ_SHOWN=pool.slice(0,FAQ_N);
+  const h=$('#faqHint'); if(h) h.textContent=pool.length? ('共 '+pool.length+' 条'+(FAQ_Q?'（含关键词“'+FAQ_Q+'”）':'')) : '没搜到，换个词试试，比如「走神」「计划」「崩溃」';
+  $('#faqList').innerHTML = FAQ_SHOWN.length
+    ? FAQ_SHOWN.map(function(f,i){ return '<div class="faqitem" data-i="'+i+'"><div class="q">'+esc(f.q)+'</div></div>'; }).join('')
+    : '<p class="note">没有匹配的条目</p>';
+  $('#faqList').style.display='';
+  $('#faqDetail').style.display='none';
+  const more=$('#faqMore'); if(more) more.style.display = pool.length>FAQ_SHOWN.length?'':'none';
+  FAQ_LAST=FAQ_SHOWN;
+}
+
 function faqPick(n){
   faqSync();
   let pool=FAQS.slice();
@@ -2113,29 +2156,51 @@ function faqPick(n){
   for(let i=pool.length-1;i>0;i--){const j=Math.random()*(i+1)|0;const t=pool[i];pool[i]=pool[j];pool[j]=t}
   return pool.slice(0,Math.min(n,pool.length));
 }
+function faqChips(){
+  const cats=['全部','心态','方法','习惯','规划','误区'];
+  const box=$('#faqChips'); if(!box) return;
+  box.innerHTML=cats.map(function(c){
+    const n = c==='全部' ? FAQ_POOL.length : FAQ_POOL.filter(f=>(f.c||'')===c).length;
+    return '<button class="chip'+(FAQ_CAT===c?' on':'')+'" data-c="'+c+'">'+c+' '+n+'</button>';
+  }).join('');
+}
 function faqListRender(){
-  faqShown=faqPick(14);
-  faqLast=faqShown;
+  FAQ_POOL=faqLoad();
+  FAQ_SHOWN=[]; FAQ_Q='';
+  const sEl=$('#faqSearch'); if(sEl) sEl.value='';
   $('#faqTitle').textContent='常见疑问';
-  $('#faqList').innerHTML=faqShown.map((f,i)=>
-    '<div class="faqitem" data-i="'+i+'"><div class="q">'+esc(f.q)+'</div></div>').join('')
-    ||'<p class="note">没有可展示的条目</p>';
-  $('#faqList').style.display='';
-  $('#faqDetail').style.display='none';
+  faqChips();
+  faqRenderList(true);
 }
 $('#btnFaq').onclick=()=>{closeSheets();faqListRender();$('#sheetFaq').classList.add('on');
   $('#sheetFaq .card').scrollTop=0};
 $('#closeFaq').onclick=()=>$('#sheetFaq').classList.remove('on');
-$('#faqRefresh').onclick=faqListRender;
+$('#faqRefresh').onclick=()=>{ FAQ_CAT='全部'; FAQ_Q=''; const sEl=$('#faqSearch'); if(sEl)sEl.value=''; faqChips(); faqRenderList(true); };
 $('#faqBack').onclick=()=>{$('#faqTitle').textContent='常见疑问';
   $('#faqDetail').style.display='none';
   $('#faqList').style.display='';$('#sheetFaq .card').scrollTop=0};
+$('#faqChips').addEventListener('click',e=>{
+  const b=e.target.closest('.chip'); if(!b) return;
+  FAQ_CAT=b.dataset.c; faqChips(); faqRenderList(true);
+});
+$('#faqSearch').addEventListener('input',function(){
+  FAQ_Q=this.value.trim(); faqRenderList(true);
+});
+$('#faqMore').onclick=()=>{ FAQ_N+=30; faqRenderList(false); };
 $('#faqList').addEventListener('click',e=>{
   const d=e.target.closest('.faqitem'); if(!d)return;
-  const f=faqShown[+d.dataset.i]; if(!f)return;
+  const f=FAQ_SHOWN[+d.dataset.i]; if(!f)return;
   $('#faqTitle').textContent='详细说明';
   $('#faqDq').textContent=f.q;
   $('#faqDa').innerHTML=md(f.a||'（暂无）');
+  const art=$('#faqArt');
+  if(art){
+    if(f.art){ art.style.display=''; art.onclick=function(){
+        const a=(typeof KBDATA!=='undefined'?KBDATA:[]).filter(x=>x.s===f.art)[0];
+        if(a){ closeSheets(); kbOpen(a); }
+      };
+    } else art.style.display='none';
+  }
   $('#faqList').style.display='none';
   $('#faqDetail').style.display='';
   $('#sheetFaq .card').scrollTop=0;
@@ -2211,7 +2276,7 @@ document.querySelectorAll('.sheet').forEach(function(sh){
 (function(){
   try{ if(location.protocol==='https:'||location.protocol==='http:'){ navigator.serviceWorker.register('./sw.js').catch(function(){}); } }catch(e){}
   try{ boot(); }catch(e){}
-  var files=['kbtext.js','faqdata.js','kb_checklist.js','plan_detail.js','kbdata.js'];
+  var files=['kbtext.js','faqdata.js','faqauto.js','kb_checklist.js','plan_detail.js','kbdata.js'];
   files.forEach(function(f){
     var el=document.createElement('script');
     el.src=f;
