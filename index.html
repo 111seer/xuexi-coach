@@ -763,6 +763,55 @@ const SYSTEM_T = `你是带过很多届高三的学长，现在就坐在他旁�
 【绝对不要出现这些词】文章、原文、知识库、出处、来源、资料库、我参考了、上面这些经验来自。
 你就是你自己，这些判断是你带学生带出来的。`;
 
+
+/* ================= 情绪优先层 =================
+   参考（只看思路，不搬代码）：EmoLLM(MIT)、SoulChat(Apache-2.0)、CPsyCoun(CC-BY)、MeChat(CC0)
+   顺序：先接住情绪 → 澄清一件事 → 只给一个最小动作；危机情形走安全协议。
+*/
+const EMO_T2 = ['崩溃','想哭','哭了','委屈','难受','痛苦','煎熬','熬不住','撑不住','绝望','心累','累死','烦死',
+  '讨厌自己','没用','废物','我不行','学不动','不想学','摆烂','躺平','活着没意思','被误会','被冤枉','不公平',
+  '骂我','针对我','孤立','嘲笑','看不起','丢人','丢脸','丢面子','崩溃了','抑郁','焦虑','失眠','睡不着','压力好大'];
+const EMO_T3 = ['想死','不想活','自杀','自残','割腕','跳楼','结束自己','一了百了','消失算了','活着没意义','活着干什么','解脱算了','我不配活'];
+
+function emotionScan(text){
+  const t=String(text||'');
+  const hit3=EMO_T3.filter(k=>t.indexOf(k)>=0);
+  if(hit3.length) return {level:3, tags:hit3};
+  const hit=EMO_T2.filter(k=>t.indexOf(k)>=0);
+  // 情绪强度：多个信号 + 感叹号/省略号
+  const HEAVY=['被误会','被冤枉','针对我','孤立','嘲笑','看不起','崩溃','想哭','绝望','抑郁','失眠','撑不住','熬不住','没用','废物','不想学'];
+  let score=hit.length + (/[!！]{1,}/.test(t)?1:0) + (/…{1,}|\.{3,}/.test(t)?1:0);
+  if(hit.some(k=>HEAVY.indexOf(k)>=0)) score+=2;
+  if(/被.{0,8}(误会|冤枉|针对|孤立|嘲笑|排挤|看不起|骂)/.test(t)) score+=2;  // 人际受伤   // 人际受伤、自我否定这类，直接进"先处理情绪"
+
+  if(/总是|天天|每次|一直/.test(t) && hit.length) score+=1;
+  return {level: score>=3?2: score>=1?1:0, tags:hit};
+}
+
+function emoBlock(lv, tags){
+  if(lv===3){
+    return '\n\n【这一条先不谈学习｜危机情形】\n'+
+      '- 他刚才的话里出现了自伤/轻生的念头，这时候任何学习方法、计划、劝他努力的句子都不要出现。\n'+
+      '- 第一句：认真接住，不要惊讶、不要说"别乱想"，直接承认"这句话我听见了，我不当玩笑"。\n'+
+      '- 第二句：问一个具体问题——"这个念头是这几天才有的，还是已经有一阵子了？现在一个人吗？"\n'+
+      '- 第三句：请他做一件具体的事：把这件事告诉一个此刻能到他身边的人（爸妈、班主任、室友），或者现在就打 12356（全国心理援助热线）或 010-82951332（24 小时）。如果他已经准备动手，直接打 120。\n'+
+      '- 全文不超过 120 字，句子要短，不要说教，不要给计划，不要问学习。\n';
+  }
+  if(lv>=2){
+    return '\n\n【这一条先处理情绪，再谈方法】\n'+
+      '- 他带着明显的情绪（'+tags.slice(0,3).join('、')+'）。开头两到三句只做四件事：说清我看到的事实 → 给他的情绪起个名字 → 告诉他这样反应是正常的 → 表明你会站在他这边。不评价对错，不讲道理，不举例子说别人更惨。\n'+
+      '- 中间只问一个问题（他现在最想解决的是"怎么跟老师同学相处"还是"怎么不被这些事影响学习"），或者直接问他现在最难受的点是哪一个。\n'+
+      '- 如果他还想往下走，只给一个今天就能做的最小动作（一句话、一个动作、十分钟内能完成），不要一次给三步五步。\n'+
+      '- 严禁出现：加油、别想太多、想开点、你要坚强、这没什么、我以前也这样然后我就成功了。\n';
+  }
+  if(lv===1){
+    return '\n\n【带一点情绪】开头先顺手接一句（一句话，别抒情），再进正题。\n';
+  }
+  return '';
+}
+
+const CRISIS_FOOT = '\n\n---\n**如果现在很难受，先找个人说说话**：全国心理援助热线 12356（24 小时）· 北京心理危机干预中心 010-82951332 · 希望 24 热线 400-161-9995。有危险立刻打 120。\n';
+
 function profileText(p){
   p=p||{};
   const rows=[];
@@ -799,7 +848,9 @@ function buildMessages(){
   if(pf.stage==='低分段') stageTip='\n\n【阶段判断】他是低分段：先打基础，不要给题海和查漏补缺的方案，语英可以暂时少花时间。';
   else if(pf.stage==='中分段') stageTip='\n\n【阶段判断】他是中分段：查漏补缺 + 把中档题做熟，不建议现在去攻压轴题。';
   else if(pf.stage==='高分段') stageTip='\n\n【阶段判断】他是高分段：精益求精，难题和细节提分。';
-  const sys=SYSTEM_T+'\n\n【这个学生的情况】\n'+profileText(pf)+stageTip+
+  const emo=emotionScan(q);
+  window.__EMO__=emo;
+  const sys=SYSTEM_T+'\n\n【这个学生的情况】\n'+profileText(pf)+stageTip+emoBlock(emo.level, emo.tags)+
       (ctxCore?'\n\n【你最核心的判断，优先按这个来】\n'+ctxCore:'')+
       (ctxRest?'\n\n【其他相关经验】\n'+ctxRest:'');
   const hist=msgs.slice(-8).map(m=>({role:m.role,content:m.content}));
@@ -839,7 +890,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.16';
+const APP_VER='1.3.17';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1075,7 +1126,9 @@ function buildMessages(q, picks){
   if(pf.stage==='低分段') stageTip='\n\n【阶段判断】他是低分段：先打基础，不要给题海和查漏补缺的方案，语英可以暂时少花时间。';
   else if(pf.stage==='中分段') stageTip='\n\n【阶段判断】他是中分段：查漏补缺 + 把中档题做熟，不建议现在去攻压轴题。';
   else if(pf.stage==='高分段') stageTip='\n\n【阶段判断】他是高分段：精益求精，难题和细节提分。';
-  const sys=SYSTEM_T+'\n\n【这个学生的情况】\n'+profileText(pf)+stageTip+
+  const emo=emotionScan(q);
+  window.__EMO__=emo;
+  const sys=SYSTEM_T+'\n\n【这个学生的情况】\n'+profileText(pf)+stageTip+emoBlock(emo.level, emo.tags)+
     (ctx?'\n\n'+ctx:'')+
     '\n\n【回答纪律】\n1. 只依据上面的资料回答，不要自己补充资料里没有的做法。\n'+
     '2. 每条具体做法后面用括号标出依据，例如（资料2）；同一个说法来自多处就标（资料1、3）。\n'+
@@ -1171,6 +1224,8 @@ async function go(){
     b.innerHTML=md(acc);
     if(!input.value.trim()){ input.value=text; try{input.style.height='auto'}catch(_){} }
   }
+  const emo=window.__EMO__||{level:0};
+  if(emo.level===3) acc+=CRISIS_FOOT;
   msgs.push({role:'assistant',content:acc});
   busy=false;send.disabled=false;window.__busyAt=0;
   render();
