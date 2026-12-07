@@ -836,7 +836,7 @@ function buildMessages(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.10';
+const APP_VER='1.3.11';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -935,6 +935,7 @@ function streamXHR(cfgv, msgsPayload, onDelta){
         }catch(e){}
       }
     };
+    xhr.timeout = 45000;   // 手机弱网常见：不设超时会永远挂着，按钮一直灰
     xhr.open('POST', ep.url, true);
     Object.keys(ep.hdr).forEach(k=>xhr.setRequestHeader(k,ep.hdr[k]));
     xhr.onprogress=()=>{
@@ -1079,9 +1080,17 @@ async function checkAnswer(ctxTxt, ans){
   try{ return await xhrOnce([{role:'user',content:p}],260,0); }catch(e){ return 'OK'; }
 }
 
+function withTimeout(p, ms, msg){
+  return new Promise((resolve,reject)=>{
+    const t=setTimeout(()=>reject(new Error(msg||'超时')), ms);
+    p.then(v=>{clearTimeout(t);resolve(v)}, e=>{clearTimeout(t);reject(e)});
+  });
+}
 async function go(){
   const text=input.value.trim();
-  if(!text||busy)return;
+  if(busy && Date.now()-(window.__busyAt||0)>90000){ busy=false; send.disabled=false; }  // 卡死自愈
+  if(busy){ toast('上一个问题还在回答，稍等一下'); return; }
+  if(!text)return;
   const c=cfg();
   if(!c.api_key || !c.base_url){
     fillCfg();
@@ -1091,7 +1100,7 @@ async function go(){
     toast(!c.api_key?'先把 API Key 填上，点底部「保存」':'先点「保存」把设置存下来');
     return;
   }
-  busy=true;send.disabled=true;
+  busy=true;window.__busyAt=Date.now();send.disabled=true;
   input.value='';input.style.height='auto';
   msgs.push({role:'user',content:text});
   if(isVague(text)){
@@ -1119,8 +1128,8 @@ async function go(){
       built=buildMessages();
     }
     const onD=t=>{acc+=t; b.innerHTML=md(acc); chat.scrollTop=chat.scrollHeight;};
-    if(STANDALONE) await streamXHR(c, built.messages, onD);
-    else await streamChat(c, built.messages, onD);
+    if(STANDALONE) await withTimeout(streamXHR(c, built.messages, onD), 70000, '等了 70 秒还没回应，检查一下网络或 Key');
+    else await withTimeout(streamChat(c, built.messages, onD), 70000, '等了 70 秒还没回应，检查一下网络或 Key');
     // 自检：标出没有依据的句子
     if(precise && window.__LASTCTX__ && acc.length>60){
       try{
@@ -1134,10 +1143,12 @@ async function go(){
       }catch(e){}
     }
   }catch(e){
-    acc+='\n\n⚠️ 连接失败：'+e.message; b.innerHTML=md(acc);
+    acc+='\n\n⚠️ 连接失败：'+(e&&e.message?e.message:e);
+    b.innerHTML=md(acc);
+    if(!input.value.trim()){ input.value=text; try{input.style.height='auto'}catch(_){} }
   }
   msgs.push({role:'assistant',content:acc});
-  busy=false;send.disabled=false;
+  busy=false;send.disabled=false;window.__busyAt=0;
   render();
 }
 
