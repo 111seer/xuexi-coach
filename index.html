@@ -524,6 +524,20 @@ input,textarea{font-size:16px}
 <!-- 片段 -->
 </div>
 
+<script>
+/* 任何脚本错误都直接显示在页面上，不再白屏 */
+window.addEventListener('error', function(e){
+  try{
+    var c=document.getElementById('chat');
+    if(!c || c.querySelector('.qbox') || c.querySelector('.bub')) return;
+    c.innerHTML='<div style="padding:26px 22px;color:#f08a8a;font-size:13px;line-height:1.9;text-align:left">'+
+      '页面没加载成功：<br><b>'+((e&&e.message)||'未知错误')+'</b><br><br>'+
+      '<button onclick="location.reload()" style="padding:9px 18px;border-radius:10px;border:1px solid #666;background:#222;color:#eee;font-size:14px">重新加载</button>'+
+      '<br><br><span style="color:#777;font-size:11px;word-break:break-all">'+((e&&e.filename)||'')+' :'+((e&&e.lineno)||'')+'</span>'+
+      '<br><span style="color:#777;font-size:11px;word-break:break-all">'+navigator.userAgent.slice(0,140)+'</span></div>';
+  }catch(_){}
+}, true);
+</script>
 <script src="quotes.js"></script>
 <script>
 /* 本地打开时部分浏览器禁用 localStorage（Safari 的 file:// 就会），这里兜底成内存存储 */
@@ -662,7 +676,17 @@ const EMPTY=`<div class="empty">
 
 function render(){
   chat.innerHTML='';
-  if(!msgs.length){chat.innerHTML=EMPTY;bindTry();renderQuote();return}
+  if(!msgs.length){
+    chat.innerHTML=EMPTY;
+    try{ bindTry(); }catch(e){}
+    try{ renderQuote(); }catch(e){
+      // 引言数据没到也不能白屏
+      var t2=document.querySelector('#qText'), s3=document.querySelector('#qSrc');
+      if(t2) t2.textContent='看到这句话的时候，先别急';
+      if(s3) s3.textContent='';
+    }
+    return;
+  }
   msgs.forEach(m=>{
     const w=el('div','msg '+(m.role==='user'?'me':'ai'));
     const b=el('div','bub');
@@ -905,7 +929,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.26';
+const APP_VER='1.3.27';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
