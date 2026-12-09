@@ -165,6 +165,26 @@ input:focus,select:focus{border-color:var(--accent)}
 .faqitem:last-child{border:0}
 .faqitem .q{font-size:14px;line-height:1.5}
 .faqitem .t{font-size:11px;color:var(--dim);margin-top:4px}
+.scgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 8px}
+.scgrid .sc{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--dim)}
+.scgrid .sc input{background:var(--panel2);border:1px solid rgba(255,255,255,.08);border-radius:9px;
+  color:#e9eef5;font-size:14px;padding:8px 9px;width:100%;outline:none}
+.scgrid .sc input:focus{border-color:rgba(201,169,97,.5)}
+.scgrid .sc.total{grid-column:span 3}
+#bandLive{font-size:12px;line-height:1.7;color:var(--mid);margin:0 0 12px}
+#bandLive b{color:#e8ddc6}
+#bandBody{font-size:15px;line-height:1.95;color:#c9d3df}
+#bandBody p{margin:0 0 12px}
+#bandBody .sh{font-size:15px;font-weight:700;color:#e8ddc6;margin:20px 0 8px}
+#bandBody .li{margin:0 0 8px;padding-left:12px;position:relative}
+#bandBody .li:before{content:'';position:absolute;left:0;top:11px;width:4px;height:4px;border-radius:50%;background:var(--gold);opacity:.7}
+#bandBody b{color:#eef2f7;font-weight:600}
+#bandBody table{width:100%;border-collapse:collapse;margin:0 0 12px;font-size:13px}
+#bandBody th,#bandBody td{border-bottom:1px solid rgba(255,255,255,.08);padding:7px 6px;text-align:left}
+#bandBody th{color:#e8ddc6;font-weight:600}
+#bandChips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+#bandChips .chip{font-size:12.5px;padding:6px 11px;border-radius:999px;background:var(--panel2);color:var(--mid);border:1px solid transparent}
+#bandChips .chip.on{background:rgba(201,169,97,.16);color:#e8ddc6;border-color:rgba(201,169,97,.45)}
 .xclose{position:absolute;top:10px;right:12px;width:34px;height:34px;border-radius:50%;
   background:rgba(255,255,255,.08);border:1px solid var(--line);color:var(--dim);
   font-size:15px;line-height:1;cursor:pointer;z-index:3}
@@ -507,6 +527,17 @@ input,textarea{font-size:16px}
     <div id="subjChips"></div>
     <div class="kbbody"><div id="subjBody" class="kbpane show" style="padding-right:4px"></div></div>
     <button class="btn ghost" id="closeSubj" style="margin-top:10px">关闭</button>
+  </div>
+</div>
+
+<!-- 分段原文 -->
+<div class="sheet" id="sheetBand">
+  <div class="card kbcard">
+    <div class="faqhead"><h3 id="bandTitle">分段原文</h3></div>
+    <div id="bandIntro" style="font-size:12.5px;color:var(--dim);line-height:1.7;margin:0 0 10px"></div>
+    <div id="bandChips"></div>
+    <div class="kbbody"><div id="bandBody" class="kbpane show" style="padding-right:4px"></div></div>
+    <button class="btn ghost" id="closeBand" style="margin-top:10px">关闭</button>
   </div>
 </div>
 
@@ -923,6 +954,16 @@ function profileText(p){
     rows.push('各科：'+names.map(k=>k+' '+sc[k]).join('、'));
     const low=names.filter(k=>sc[k]<LOW_LINE[k]).filter(Boolean);
     if(low.length) rows.push('低分段科目（按这套方法的划分）：'+low.join('、'));
+    try{
+      const lns=bandLines();
+      const det=names.map(function(k){
+        const ln=lns.filter(function(x){return x.s===k;})[0]; if(!ln) return null;
+        const v=sc[k];
+        const b=v<ln.low?'低分段':(v>ln.high?'高分段':'中分段');
+        return k+' '+v+'（'+b+'）';
+      }).filter(Boolean);
+      if(det.length) rows.push('逐科分段：'+det.join('、'));
+    }catch(e){}
   }
   if(p.target) rows.push('目标：'+p.target);
   if(p.weak) rows.push('最拖后腿：'+p.weak);
@@ -932,6 +973,32 @@ function profileText(p){
 }
 const LOW_LINE={语文:90,数学:95,英语:95,物理:60,化学:60,生物:60,历史:60,政治:60,地理:60};
 
+/* 回答必须落在这套原文上：把学生该读的分段原文整段塞进系统提示 */
+function bandPrompt(){
+  try{
+    const j=bandJudge();
+    if(!j.filled.length&&j.total==null) return '';
+    const need=(j.need||[]).slice();
+    if(!need.length&&j.totalBand) need.push(BAND_KEY[j.totalBand]);
+    need.push('b0');
+    const seen=[];
+    let txt='\n\n【分段判定的依据（原文，必须照这个回答）】\n';
+    const rows=j.filled.map(function(r){return r.s+' '+r.v+' → '+r.band;});
+    if(j.total!=null) txt+='总分 '+j.total+' → '+j.totalBand+'\n';
+    if(rows.length) txt+='逐科：'+rows.join('；')+'\n';
+    if(j.weakAbs.length) txt+='低分段科目（必须按低分段那套学）：'+j.weakAbs.join('、')+'\n';
+    if(j.weakRel.length) txt+='比他自己其他科低一档的科目：'+j.weakRel.join('、')+'\n';
+    need.forEach(function(k){
+      if(seen.indexOf(k)>=0) return; seen.push(k);
+      const sec=bandSection(k); if(!sec) return;
+      txt+='\n--- '+sec.h+' ---\n'+sec.md+'\n';
+    });
+    txt+='\n【硬约束】上面的原文是这个学生这个分段的全部依据：结论不许改、不许简化成一句口号、不许把别的分段的策略混进来。'+
+      '回答要具体到当天能做的步骤、判断标准和自查方法，篇幅不设上限，宁可长、宁可细，也不要压缩成要点。'+
+      '原文里提到的资料名、数字（470/570、20% 强扣、乘 1.5、5–10 秒看 8 次、两周两三科等）可以照用。';
+    return txt;
+  }catch(e){ return ''; }
+}
 function buildMessages(){
   const q=msgs.filter(m=>m.role==='user').map(m=>m.content).join(' ').slice(-300);
   const hits=bm25(q||'学习方法',8);
@@ -944,10 +1011,7 @@ function buildMessages(){
   const ctxCore=core.map(c=>cut(c.t)).filter(Boolean).join('\n');
   const ctxRest=rest.map(c=>cut(c.t)).filter(Boolean).join('\n');
   const pf=profile();
-  let stageTip='';
-  if(pf.stage==='低分段') stageTip='\n\n【阶段判断】他是低分段：先打基础，不要给题海和查漏补缺的方案，语英可以暂时少花时间。';
-  else if(pf.stage==='中分段') stageTip='\n\n【阶段判断】他是中分段：查漏补缺 + 把中档题做熟，不建议现在去攻压轴题。';
-  else if(pf.stage==='高分段') stageTip='\n\n【阶段判断】他是高分段：精益求精，难题和细节提分。';
+  const stageTip=bandPrompt();
   const emo=emotionScan(q);
   window.__EMO__=emo;
   const cb=cardBlock(picks);
@@ -994,7 +1058,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.42';
+const APP_VER='1.3.43';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1309,10 +1373,7 @@ function buildMessages(q, picks){
     return t.slice(0,560).trim(); };
   const ctx=picks.map((c,i)=>'【资料'+(i+1)+'】'+(c.a?'《'+c.a+'》':'')+'\n'+cut(c.t)).join('\n\n');
   const pf=profile();
-  let stageTip='';
-  if(pf.stage==='低分段') stageTip='\n\n【阶段判断】他是低分段：先打基础，不要给题海和查漏补缺的方案，语英可以暂时少花时间。';
-  else if(pf.stage==='中分段') stageTip='\n\n【阶段判断】他是中分段：查漏补缺 + 把中档题做熟，不建议现在去攻压轴题。';
-  else if(pf.stage==='高分段') stageTip='\n\n【阶段判断】他是高分段：精益求精，难题和细节提分。';
+  const stageTip=bandPrompt();
   const emo=emotionScan(q);
   window.__EMO__=emo;
   const cb=cardBlock(picks);
@@ -1791,7 +1852,8 @@ function diagScore(){
 
 // ---------- 判据：每条都写清“标准是什么” ----------
 function diagFindings(){
-  const a=diagAns, sc=diagScore(), stage=stageFromTotal(AV('total'));
+  const _BJ=(typeof bandJudge==='function'&&window.__BAND__)?bandJudge():null;
+  const a=diagAns, sc=diagScore(), stage=(_BJ&&_BJ.totalBand)?_BJ.totalBand:stageFromTotal(AV('total'));
   const F=[];
   function add(level,title,std,mine,why,fix){ F.push({lv:level,t:title,std:std,mine:mine,why:why,fix:fix}); }
 
@@ -2011,6 +2073,37 @@ function kbOpenArt(a){
   if(sh){ sh.classList.add('on'); const c=sh.querySelector('.card'); if(c) c.scrollTop=0; }
   return true;
 }
+function bandChips(active){
+  const box=$('#bandChips'); if(!box) return;
+  const ks=['b0','b1','b2','b3'];
+  box.innerHTML=ks.map(function(k){
+    return '<button class="chip'+(k===active?' on':'')+'" data-band="'+k+'">'+BAND_LABEL[k]+'</button>';
+  }).join('');
+}
+function openBand(k){
+  const d=bandData();
+  if(!d){ try{ toast('分段原文还在加载，稍等几秒再点'); }catch(_){} return; }
+  const sec=bandSection(k)||bandSection('b0');
+  if(!sec) return;
+  const t=$('#bandTitle'); if(t) t.textContent=sec.h;
+  const intro=$('#bandIntro');
+  if(intro){
+    const j=(typeof bandJudge==='function')?bandJudge():null;
+    let mine='';
+    if(j&&(j.total!=null||j.filled.length)){
+      const parts=[];
+      if(j.total!=null) parts.push('总分 '+j.total+'（'+j.totalBand+'）');
+      if(j.filled.length) parts.push(j.filled.map(function(r){return r.s+' '+r.v+'（'+r.band+'）';}).join('、'));
+      mine='你的判定：'+parts.join('；')+'。';
+    }
+    intro.textContent=(mine?mine:'')+(k==='b0'&&d.intro?d.intro:'原文全文，未删节。');
+  }
+  const body=$('#bandBody'); if(body) body.innerHTML=mdSubj(sec.md);
+  bandChips(sec.k);
+  closeSheets(); $('#sheetBand').classList.add('on');
+  const c=$('#sheetBand .card'); if(c) c.scrollTop=0;
+  const pane=$('#bandBody'); if(pane) pane.scrollTop=0;
+}
 var kbPending=null;
 function kbFlushPending(){
   if(!kbPending) return;
@@ -2057,14 +2150,26 @@ function subjTitleOf(k){
 }
 /* 逐行渲染：### 小标题、数字/短横列表、段落；粗体保留 */
 function mdSubj(s){
-  const lines=esc(s||'').split('\n');
-  let out='', buf=[];
+  const lines=String(s||'').split('\n');
+  let out='', buf=[], tbl=[];
   const flush=function(){
     if(!buf.length) return;
     out+='<p>'+buf.join('<br>')+'</p>'; buf=[];
   };
+  const flushTbl=function(){
+    if(!tbl.length) return;
+    const rows=tbl.map(function(r){
+      return r.replace(/^\s*\|/,'').replace(/\|\s*$/,'').split('|').map(function(c){return c.trim();});
+    }).filter(function(c){ return !c.every(function(x){return /^:?-{2,}:?$/.test(x)||x==='';}); });
+    out+='<table>'+(rows.length?('<tr>'+rows[0].map(function(c){return '<th>'+c+'</th>';}).join('')+'</tr>'):'')+
+      rows.slice(1).map(function(c){return '<tr>'+c.map(function(x){return '<td>'+x+'</td>';}).join('')+'</tr>';}).join('')+
+      '</table>';
+    tbl=[];
+  };
   lines.forEach(function(raw){
     const ln=raw.replace(/\s+$/,'');
+    if(/^\s*\|/.test(ln)){ flush(); tbl.push(ln); return; }
+    flushTbl();
     if(!ln.trim()){ flush(); return; }
     const m=/^#{2,4}\s*(.+)$/.exec(ln);
     if(m){ flush(); out+='<div class="sh">'+m[1].replace(/\*\*(.+?)\*\*/g,'$1')+'</div>'; return; }
@@ -2072,8 +2177,8 @@ function mdSubj(s){
     if(li){ flush(); out+='<p class="li">'+li[1].replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')+'</p>'; return; }
     buf.push(ln.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>'));
   });
-  flush();
-  return out || '<p class="note">这一节没有正文</p>';
+  flush(); flushTbl();
+  return out.replace(/<p><\/p>/g,'') || '<p class="note">这一节没有正文</p>';
 }
 function paintSubjChips(active){
   const box=$('#subjChips'); if(!box) return;
@@ -2142,6 +2247,47 @@ function reportHTML(){
       :r.stage==='中分段'?'中分段做两件事：查漏补缺 + 中档题专项，不碰压轴。'
       :r.stage==='高分段'?'高分段精益求精：难题训练（有门槛）+ 上限高的细节。'
       :'总分档没判出来，先补总分。')+'</b></p></div>';
+
+  // 分段判断：判定线照抄原文
+  const BJ=(typeof bandJudge==='function'&&window.__BAND__)?bandJudge():{rows:[],filled:[],weakAbs:[],weakRel:[],need:[],totalBand:'',total:null};
+  h+='<div class="rsect">X、你的分段判断（判定线照抄原文）</div>';
+  h+='<div class="ritem">';
+  if(BJ.total!=null){
+    h+='<p>总分 <b>'+BJ.total+'</b> → <b>'+BJ.totalBand+'</b>'+
+       (BJ.totalBand==='低分段'?'（470 分以下）':BJ.totalBand==='高分段'?'（570 分以上）':'（470 到 570 分）')+'</p>';
+  }
+  if(BJ.filled.length){
+    h+='<p style="margin-top:8px"><b>逐科</b>（语数外 150 满分，其余 100）</p>';
+    h+=BJ.filled.map(function(r){
+      const tail=r.band==='低分段'?('低于 '+r.low+'，按第二部分学这一科')
+        :r.band==='高分段'?('高于 '+r.high+'，按第四部分')
+        :('在 '+r.low+' 到 '+r.high+' 之间，按第三部分');
+      return '<p style="color:var(--mid);font-size:12.5px">'+esc(r.s)+' <b>'+r.v+'</b> → '+r.band+'　'+tail+'</p>';
+    }).join('');
+  }else{
+    h+='<p>没填各科分数，只能按总分粗判。想判准弱科，回问卷把各科分数填上。</p>';
+  }
+  if(BJ.weakAbs.length){
+    h+='<p style="margin-top:8px">低分段的科目：<b>'+esc(BJ.weakAbs.join('、'))+'</b>。原文的话：如果你总分不低，但任意一科属于低分段范畴，那也必须按照低分段的内容来学习这个科目。</p>';
+  }
+  if(BJ.weakRel.length){
+    h+='<p style="margin-top:6px">比你自己其他科低一档的：<b>'+esc(BJ.weakRel.join('、'))+'</b>。原文里语文 115、数学 140、英语 138 那种情况，先在它上下功夫。</p>';
+  }
+  if(!BJ.weakAbs.length&&!BJ.weakRel.length&&BJ.filled.length){
+    h+='<p style="margin-top:6px">各科都过了低分线，没有绝对弱科。</p>';
+  }
+  h+='</div>';
+
+  // 按分段给原文
+  const needBands=[];
+  (BJ.need||[]).forEach(function(k){ if(needBands.indexOf(k)<0) needBands.push(k); });
+  if(needBands.indexOf('b0')<0) needBands.push('b0');
+  h+='<div class="rsect">X、你这个分段该怎么做（原文全文，未删节）</div>';
+  h+='<div class="ritem"><p>下面这几节是按你刚才的判定挑出来的，一条不改地给你：</p>'+
+     needBands.map(function(k){
+       return '<button class="btn ghost" data-band="'+k+'" style="margin:6px 8px 0 0">'+esc(bandTitleOf(k))+'</button>';
+     }).join('')+
+     '<p style="margin-top:10px;color:var(--dim);font-size:12.5px">分科落地：某科判成低分段，就只对这一科用第二部分；判成中分段用第三部分；高分段用第四部分。混着用会走弯路。</p></div>';
 
   // 弱科：直接给到对应的学科方法（原文全文，不删节）
   const weakList=(a.weak&&a.weak.list)?a.weak.list.slice():[];
@@ -2312,6 +2458,17 @@ function saveDiag(){
   p.score=r.score;
   p.diagAt=Date.now();
   p.diagIssues=r.items.map(function(x){return x.t;});
+  try{
+    const j=bandJudge();
+    if(j.filled.length){
+      p.subj={};
+      j.filled.forEach(function(x){ p.subj[x.s]=x.v; });
+    }
+    if(j.total!=null) p.total=j.total;
+    if(j.totalBand) p.stage=j.totalBand;
+    const weakAll=j.weakAbs.concat(j.weakRel);
+    if(weakAll.length) p.weak=weakAll.join('、');
+  }catch(e){}
   setProfile(p);
   try{
     histPush(HIST_D,{t:Date.now(),grade:p.grade,stage:r.stage||'',weak:p.weak||'',
@@ -2363,10 +2520,100 @@ function updateDiagProgress(){
   if(st) st.textContent=answered+'/'+DIAG_SHOW.length+' 题 · 规划清单 '+done+'/'+CHK_().length;
 }
 
+/* ================= 分段判断：严格按《分数分段与题目难度》 ================= */
+const BAND_DEFAULT_LINES=[
+  {s:'语文',full:150,low:90,mid_high:115,high:115},
+  {s:'数学',full:150,low:95,mid_high:125,high:125},
+  {s:'英语',full:150,low:95,mid_high:125,high:125},
+  {s:'物理',full:100,low:60,mid_high:90,high:85},
+  {s:'化学',full:100,low:60,mid_high:85,high:85},
+  {s:'生物',full:100,low:60,mid_high:75,high:80},
+  {s:'历史',full:100,low:60,mid_high:80,high:80},
+  {s:'政治',full:100,low:60,mid_high:80,high:80},
+  {s:'地理',full:100,low:60,mid_high:80,high:80}
+];
+function bandData(){ return (typeof window.__BAND__!=='undefined')?window.__BAND__:null; }
+function bandLines(){ const d=bandData(); return (d&&d.lines&&d.lines.length)?d.lines:BAND_DEFAULT_LINES; }
+function bandSection(k){ const d=bandData(); if(!d) return null;
+  return (d.sections||[]).filter(function(x){return x.k===k;})[0]||null; }
+const BAND_FALLBACK={'b0':'一、学生分数三阶段与题目难度三阶段','b1':'二、低分段学生的高效规划',
+  'b2':'三、中分段学生的学习策略','b3':'四、高分段学生的学习规划'};
+const BAND_KEY={'低分段':'b1','中分段':'b2','高分段':'b3'};
+const BAND_LABEL={'b0':'分数三阶段 + 题目难度','b1':'低分段','b2':'中分段','b3':'高分段'};
+function bandTitleOf(k){ const sec=bandSection(k); return (sec&&sec.h)||BAND_FALLBACK[k]||''; }
+function scoresMap(){ const v=diagAns.scores; return (v&&typeof v==='object')?v:{}; }
+function totalNum(){
+  let t=diagAns.totalNum;
+  if(t!=null&&t!=='' && !isNaN(+t)) return +t;
+  const sc=scoresMap(), ks=Object.keys(sc).filter(function(k){return sc[k]!=null&&sc[k]!==''&&!isNaN(+sc[k]);});
+  if(ks.length>=4){ return ks.reduce(function(a,k){return a + (+sc[k]);},0); }
+  return null;
+}
+function subjBandOf(name){
+  const sc=scoresMap()[name];
+  if(sc==null||sc===''||isNaN(+sc)) return null;
+  const line=bandLines().filter(function(x){return x.s===name;})[0];
+  if(!line) return null;
+  const v=+sc;
+  if(v<line.low)  return {band:'低分段',v:v,line:line};
+  if(v>line.high) return {band:'高分段',v:v,line:line};
+  return {band:'中分段',v:v,line:line};
+}
+function totalBandOf(t){
+  if(t==null) return '';
+  if(t<470) return '低分段';
+  if(t>570) return '高分段';
+  return '中分段';
+}
+function bandJudge(){
+  const rows=bandLines().map(function(l){
+    const r=subjBandOf(l.s);
+    return {s:l.s,v:r?r.v:null,band:r?r.band:'',low:l.low,high:l.high,full:l.full};
+  });
+  const filled=rows.filter(function(r){return r.v!=null;});
+  const t=totalNum();
+  const tb=totalBandOf(t);
+  const lv={'低分段':0,'中分段':1,'高分段':2};
+  let maxLv=-1;
+  filled.forEach(function(r){ if(lv[r.band]>maxLv) maxLv=lv[r.band]; });
+  const weakAbs=filled.filter(function(r){return r.band==='低分段';}).map(function(r){return r.s;});
+  const weakRel=filled.filter(function(r){return r.band!=='低分段' && maxLv>=0 && lv[r.band]<maxLv;}).map(function(r){return r.s;});
+  const need=[];
+  if(tb) need.push(BAND_KEY[tb]);
+  filled.forEach(function(r){ const k=BAND_KEY[r.band]; if(k&&need.indexOf(k)<0) need.push(k); });
+  need.sort();
+  return {rows:rows,filled:filled,total:t,totalBand:tb,weakAbs:weakAbs,weakRel:weakRel,need:need,maxBand:maxLv===2?'高分段':maxLv===1?'中分段':maxLv===0?'低分段':''};
+}
+function scoreBlock(){
+  const cur=scoresMap();
+  const t=diagAns.totalNum;
+  return '<div class="rsect">各科分数<span style="float:right;font-weight:400;color:var(--dim)">按原文的线，分科判分段</span></div>'+
+    '<div class="note" style="margin:-2px 0 8px;line-height:1.7">语数外 150 满分，物理化学生物历史政治地理 100 满分；没考的留空。判断线照抄原文：语文低于 90、数学英语低于 95、其余低于 60 算低分段；语文高于 115、数学英语高于 125、物理化学高于 85、生物史政地高于 80 算高分段；中间是中分段。</div>'+
+    '<div class="scgrid">'+
+    '<label class="sc total">总分（750 满分）<input type="number" inputmode="numeric" min="0" max="750" data-sct="1" value="'+(t!=null&&t!==''?t:'')+'" placeholder="例如 480"></label>'+
+    bandLines().map(function(l){
+      const v=cur[l.s];
+      return '<label class="sc">'+l.s+'<input type="number" inputmode="numeric" min="0" max="'+l.full+'" data-sc="'+l.s+'" value="'+(v!=null&&v!==''?v:'')+'" placeholder="'+l.low+' 以下算低"></label>';
+    }).join('')+'</div>'+
+    '<div id="bandLive"></div>';
+}
+function bandLiveText(){
+  const j=bandJudge();
+  if(!j.filled.length&&j.total==null) return '填上分数，这里会实时显示判定结果；不填就按下面的选择题粗判。';
+  const seg=[];
+  if(j.total!=null) seg.push('总分 <b>'+j.total+'</b>（'+j.totalBand+'）');
+  const per=j.filled.map(function(r){return r.s+' <b>'+r.v+'</b>（'+r.band+'）';}).join('　');
+  let out=seg.join('　')+(per?('<br>'+per):'');
+  if(j.weakAbs.length) out+='<br>低分段的科目（必须按第二部分学）：<b>'+j.weakAbs.join('、')+'</b>';
+  if(j.weakRel.length) out+='<br>低于你自己其他科目的：<b>'+j.weakRel.join('、')+'</b>（原文里语文 115 对数学 140 那种情况，先在它上下功夫）';
+  if(!j.weakAbs.length&&!j.weakRel.length&&j.filled.length) out+='<br>各科都过了低分线。';
+  const live=$('#bandLive'); if(live) live.innerHTML=out;
+  return out;
+}
 function renderDiag(){
   const box=$('#diagBody'); if(!box) return;
   let lastSec=null;
-  box.innerHTML=DIAG_SHOW.map(function(d,i){
+  box.innerHTML=scoreBlock()+DIAG_SHOW.map(function(d,i){
     let head='';
     if(d.sec!==lastSec){
       const secQs=DIAG_SHOW.filter(function(x){return x.sec===d.sec;});
@@ -2400,8 +2647,22 @@ $('#openDiag').onclick=function(){
        diagAns = (dft && typeof dft==='object') ? dft : {}; }catch(e){ diagAns={}; }
   if(!Object.keys(diagAns).length){ chkAns={}; }
   renderDiag();closeSheets();
-  $('#sheetDiag').classList.add('on');const c=$('#sheetDiag .card');if(c)c.scrollTop=0;};
+  $('#sheetDiag').classList.add('on');const c=$('#sheetDiag .card');if(c)c.scrollTop=0;
+  try{ bandLiveText(); }catch(e){}};
 $('#closeDiag').onclick=function(){$('#sheetDiag').classList.remove('on');};
+$('#diagBody').addEventListener('input',function(e){
+  const inp=e.target.closest('input[data-sc],input[data-sct]');
+  if(!inp) return;
+  if(inp.dataset.sct){
+    diagAns.totalNum=(inp.value===''?null:+inp.value);
+  }else{
+    if(!diagAns.scores||typeof diagAns.scores!=='object') diagAns.scores={};
+    if(inp.value==='') delete diagAns.scores[inp.dataset.sc];
+    else diagAns.scores[inp.dataset.sc]=+inp.value;
+  }
+  try{ localStorage.setItem('xww_diag_draft', JSON.stringify(diagAns)); }catch(_){}
+  bandLiveText();
+});
 $('#diagBody').addEventListener('click',function(e){
   const b=e.target.closest('.opt'); if(!b) return;
   const id=b.dataset.q;
@@ -2462,6 +2723,8 @@ document.addEventListener('click',function(e){
     const pane=$('#sheetReport .kbpane'); if(pane) pane.scrollTop=0;
     return;
   }
+  const bd=e.target.closest('[data-band]');
+  if(bd){ openBand(bd.dataset.band); return; }
   const sj=e.target.closest('[data-subj]');
   if(sj){ openSubj(sj.dataset.subj); return; }
   const k=e.target.closest('[data-kbt],[data-open]');
@@ -2674,6 +2937,11 @@ function kbOpen(a){
   kbPane('kbRead');
 }
 $('#btnSubjAll').onclick=function(){ openSubj('s0'); };
+$('#closeBand').onclick=function(){ $('#sheetBand').classList.remove('on'); };
+$('#bandChips').addEventListener('click',function(e){
+  const b=e.target.closest('[data-band]'); if(!b) return;
+  openBand(b.dataset.band);
+});
 $('#closeSubj').onclick=function(){ $('#sheetSubj').classList.remove('on'); };
 $('#subjChips').addEventListener('click',function(e){
   const b=e.target.closest('[data-subj]'); if(!b) return;
@@ -2800,6 +3068,22 @@ $('#faqList').addEventListener('click',e=>{
     if(box2){ if(sv){ box2.style.display=''; box2.innerHTML='<b>这篇解决的是：</b>'+esc(sv); } else box2.style.display='none'; }
   }catch(e){}
   $('#faqDa').innerHTML=md(f.a||'（暂无）');
+  try{
+    const j=bandJudge();
+    if(j.filled.length||j.total!=null){
+      const nb=[];
+      (j.need||[]).forEach(function(k){ if(nb.indexOf(k)<0) nb.push(k); });
+      if(nb.indexOf('b0')<0) nb.push('b0');
+      const mine=[];
+      if(j.total!=null) mine.push('总分 '+j.total+'（'+j.totalBand+'）');
+      if(j.filled.length) mine.push(j.filled.map(function(r){return r.s+' '+r.v+'（'+r.band+'）';}).join('　'));
+      $('#faqDa').innerHTML+='<div class="rsect" style="margin-top:20px">按你的分段落地</div>'+
+        '<div class="ritem"><p style="font-size:12.5px;color:var(--mid)">判定：'+esc(mine.join('　'))+
+        '</p><p style="font-size:12.5px;color:var(--dim);margin-top:6px">上面这条回答是通用的；你这个分段具体怎么执行，看原文全文，一条没删。</p>'+
+        nb.map(function(k){return '<button class="btn ghost" data-band="'+k+'" style="margin:6px 8px 0 0">'+esc(bandTitleOf(k))+'</button>';}).join('')+
+        '</div>';
+    }
+  }catch(e){}
   $('#faqList').style.display='none';
   $('#faqDetail').style.display='';
   $('#sheetFaq .card').scrollTop=0;
@@ -2917,6 +3201,10 @@ window.__PLANDETAIL__={"stage":{"低分段":{"title":"低分段先打基础搁�
 </script>
 <script>
 window.__SUBJ__={"intro":"说明：以下内容只讲宏观的学习方向、方法与策略，不涉及具体学科知识的讲解。","sections":[{"k":"s0","h":"一、语文","subs":["语文"],"md":"语文很难，但应试教育的语文考试却不难。\n\n先说结论：那些初中要求读的《骆驼祥子》《四世同堂》《海底两万里》《巴黎圣母院》等必读课外书单，可以直接放弃。高中的书单同理。读那些内容有用吗？有用，但用处在于个人涵养和认知水平的提升，对语文考试没有帮助。很多大作家看到自己的文章被选入中高考试卷，自己去做阅读理解也只能拿低分，这是很正常的事情。\n\n本质是一个规则问题。不同的圈子有不同的规则，文学圈和应试教育圈的规则完全不同。不要指望靠课外阅读提高应试成绩，也不要指望语文考高分就代表文学素养有多强。这是两种不同的游戏规则，两种玩法。\n\n想快速提升语文，首先要做的就是让自己极端功利化，一切为分数论。至于个人素养的提升，需要拆分来看：课外书可以读，但你必须清楚自己不是为了语文分数读的，而是为了人格形成、认知提升、素养积累而读。不要自欺欺人。\n\n语文最大的两个板块是阅读和作文。如果你理解得足够深，你会发现阅读是作文的逆过程，反之亦然。作文的思路是创作，阅读的思路是拆解创作。如果阅读做得好，作文思路会更流畅；如果作文不错，做阅读会更有灵性。两者是互逆过程。\n\n记住一个结论：**当阅读做到瓶颈期、实在无法进一步提升时，就直接转去研究作文；当作文提升到瓶颈时，再回过头研究阅读。** 两者相辅相成是最快的提升路径，否则会浪费大量时间。不过近几年考试中，作文的难度比阅读有明显提升。\n\n### 1. 作文\n\n要拿到大量高分作文来研究。注意，网上那些满分作文大多是假的——考试院不可能把内部考生的作文流传到网上，那些大部分是请高水平写手仿写的。而高水平写手不一定擅长应试作文，不一定能拿高分，盯着那些材料学习意义不大。抛掉网上所有的作文，要买就买线下出版的正规高分作文集。**学习材料的质量，很多时候比学习本身更重要。**\n\n然后确定自己要写的文体，每次考试都写它，不要创新。根据这个文体，在高分作文集中找到该文体的范文，用富兰克林写作法来仿写。训练几周后，再按\"总结模板—总结素材—总结高光句\"的顺序依次针对性训练。\n\n富兰克林写作法的目的有两个：\n\n1. 保证你理解原作者的思路，让自己的思路慢慢接近他，最后变得几乎一模一样，之后你就能独立创作高分作文。\n2. 这种思路的学习对阅读帮助极大。你会从读完一篇文章感觉朦朦胧胧，到读到一半就知道作者的用意，做题正确率也会有质的飞跃。\n\n针对性训练的目的是进一步加强作文中的几个重要环节，让发挥更稳定，每次都能保证至少拿到 85% 的作文分数。\n\n### 2. 阅读\n\n阅读解题需要三种能力：\n\n1. 足够的套路模板积累；\n2. 信口开河拿小分的能力；\n3. 创作的基本思路（这里不涉及细节技巧）。\n\n第三点就是写作的思路。最快的提升方法是反复阅读大量真题，通过提升作文水平来逆向增强阅读能力。\n\n注意，**阅读题一定要多次重复读**。因为在潜意识的加工下，每次重新读一遍都会有新的理解。\"温故而知新\"在这个板块体现得淋漓尽致。\n\n第二点，信口开河的能力很重要。因为阅读基本不可能拿满分，怎么让老师觉得你有一定的文学素养、虽然和答案不同但也有可取之处？或者说，怎么写才能让老师误以为你很接近踩分点——实际上你的方向完全不对？\n\n训练这一能力的方式很简单：**动笔写大量阅读题，而不只是动脑**。很多人觉得阅读题文字太多，懒得写，只在脑子里想一想、看看答案就过了。如果这样做，永远无法训练出信口开河拿分的能力。只有每次都认真写了，并且和答案做了充分对比，那些专业化的术语才会印在你的脑子里，成为你的思考惯性、类似肌肉记忆。而那些混人的专业术语，很容易让老师误以为你触碰到了踩分点——然而世界上并没有这样的好事。\n\n最后说足够多的套路。这个得下狠功夫，尽最大努力去背模板，积累足够多的套路。往年很多同学有个误解，认为阅读题就那几个类型，一共不到十个模板，稍微搞一搞很简单——大错特错。阅读题的细节问法很多，每种问法都有其特定的模板和采分点。即使没有明显模板，你也可以总结出一定的套路。而这些过程永远只能由你自己完成，别人的帮助几乎没有用处。\n\n即使你很幸运地拿到了世界上最全的模板，这份别人总结的模板对你而言也毫无作用，因为你记不住；即使记住了，考试时也反应不过来，无法第一时间套到创新的阅读题上。\n\n记模板需要三个阶段：\n\n1. **单纯复制模板**：最好用富兰克林模仿法来默写对比，做到几乎一模一样。\n2. **用模板套具体阅读题**：你会遇到大量障碍，而这正是提分的关键。一定要用题目去熟悉模板，而不是纸上谈兵。这涉及前面讲的输入输出原理。\n3. **应对重大考试**：很多题目并不属于任何模板，需要的能力是你从大量模板中习得的思考方向——拿到这道题就知道大概应该顺着哪些思路来答题。这一点的达成需要量变引起质变，大概积累了几十个模板后就能自然习得；量不够，根本没办法。\n\n---"},{"k":"s1","h":"二、数学与物理","subs":["数学","物理"],"md":"数学和物理的学习方法很类似，两者不容忽视的差异后面会提。\n\n很多老师一直强调\"回归课本\"，一些博主也跟风把回归课本的重要性神化了。其实对数学和物理来说，回归课本的意义不大，因为考的题目都是课本的变式，课本上都是最基础、最简单的知识。量化来看，一个零基础的学生可以花三个下午看完物理必修一，但你让他去做题，基本不可能——他需要花十倍百倍的时间，从基础公式过渡到能解题的阶段。数学同理。\n\n可以记住一个结论：**记忆类知识越多的科目，回归课本越有用**，比如英语、生物，每次看课本都会强化零碎知识点的记忆。而数学和物理的学习一定是围绕题目展开的。\n\n### 1. 关于\"我还没准备好\"的误区\n\n往年很多学生在基础知识上花了大量时间而不去刷题。问他们为什么还不做题，回答说\"还没准备好，对公式的理解还不够透彻，迷迷糊糊的\"。然而真相是：**你不刷题就不可能对知识点理解透彻。** 即使你认为自己理解了，大概率也还是漏洞百出。公式的目的是解决问题，而不是天天拿着背诵，这一点必须牢记。\n\n对基本的公式、定理、概念了解了之后，一定要写完课外习题，对知识有个基本应用的理解，然后马上刷题。如果最基础的知识都理解不了，要么是前置知识不会，需要往前翻课本；要么是还没培养出基本的理科思维，这时需要大量问老师或请一对一答疑老师——不用太贵的，淘宝那种 100 元 10 小时左右、双非一本以上的大学生就够用。\n\n### 2. 初次刷题与寻根估计法\n\n初次刷题的目的不是解决题目，而是通过题目巩固对知识的理解，发现自己对哪些内容掌握得还不够，然后针对性突破。\n\n这里推荐\"寻根估计法\"：在自己基础很薄弱的时候直接挑战题目，虽然肯定不会写，但可以从研究答案入手，发现自己哪里的知识有欠缺，再针对性地去课本、课外资料上补足基础、加深理解。\n\n对基础题和简单题掌握足够后，别犹豫，直接开始分类刷题。当你自认为把核心题型都掌握到 75% 左右时，直接开始无脑刷卷。\n\n### 3. 刷卷的两种方式\n\n刷卷分为两种：\n\n1. **计时刷**：当考试一样认认真真写满；\n2. **速刷**：不计时，把数学物理的前几道简单题跳过大题，如果去年自己一定能解出来，就简单写个思路马上跳过。这样刷时间一般能做到认真刷的 30%–50%，效率很高。\n\n注意：计时刷就认真当成大考，不能丝毫懈怠；速刷就完全当成另一种学习状态，心里要有数。否则你会养成考试时也懈怠的习惯，得不偿失。\n\n在开始大量速刷之前，请做这样一个校验：按上面的流程速刷一套试卷，简单题跳过大题写思路。对答案之后，你对哪些题对了、哪些题错了有个基本判断。然后再把这张速刷的试卷老老实实写完，再次对答案。如果两次对答案的结果一样，说明你的自我认知没有问题——觉得简单的题确实能写对，觉得只写思路就跳过的题认真写完也能拿满分，这样的速刷才有意义。但如果两次结果完全不一样，你本来认为很多题都能跳过，结果认真写完错了不少，那目前的状态就不适合速刷，因为自我认知的错误会让你丧失很多良好的训练机会。\n\n### 4. 数学与物理的差异\n\n数学靠题感驱动。很多中档题都有所谓的数学思维，体现在学霸给你讲题时，你问他\"为什么下一步要这么想\"，他说\"不知道，感觉就应该这么想\"。学霸没有忽悠你，仅仅是因为他的体感很强大，这种直觉会把他拖到正确的方向。\n\n物理不同。只要你基本功过关，很多模型的变化并不是数学多。如果你真正对物理那几十个经典模型理解透彻了，其实并不需要所谓的直觉来驱动，也能写对中高档题。当然，物理难题的上限也确实天然不如数学的压轴题。\n\n对两者的学习：数学要拿高分，需要的训练量比物理高很多；而物理讲究所谓的\"开悟\"，也就是\"有没有物理思维\"，开窍之后整个物理学习会进入一个新阶段。物理需要刷题的量虽然大，但远不如数学。\n\n**开窍最迅速的方式，就是完全吃透 5–10 个物理模型。** 注意是吃透——囫囵吞枣 1000 道题，也远不如吃透 5–10 个物理模型重要。判断\"吃透\"的方法有两个：\n\n1. 你是否能用费曼技巧，用自己的话讲清楚每个物理模型的经典题目；\n2. 你是否能结合一些物理公式和知识，自己出一些题目。不要小看第二条，逆向思维极其重要。\n\n数学需要刷题的量极其庞大，而单纯的庞大效果也不好，重要的是你对每类题型的总结思考过程。你需要从极其大量的同类题中，凝练出类似于真理的直觉，这就是\"题干思考过程\"很重要。不可能用任何辅助方法来代替：用费曼技巧拿自己的话复述一遍题目算思考，拿一堆同类题站在更高的维度提取它们的共性，这是更能培养体感的思考。\n\n最后，别忘记睡前复习，因为大部分直觉诞生在潜意识的深度加工。很多学霸一直说\"多思考、多思考\"，自己成功的秘诀就是多思考，但如何思考没人讲明白。上面我已经详细告诉你：到底怎么思考、思考什么。请务必记牢我对\"思考\"两个字的解释。\n\n以上就是数学和物理的最佳学习策略，目前还不存在比这个策略更快的方法，差距其实都在细节的执行上。\n\n给大家打预防针：这两门学科是所有学科里最难的，也是刷题量最大的。我承认很枯燥，但对抗枯燥的最佳方法就是频繁出高分、拿正反馈。所以你可以多利用刷卷带来的动力来驱动自己——刷卷多代替刷题好。\n\n---"},{"k":"s2","h":"三、英语","subs":["英语"],"md":"英语的学习很简单，但目前的学校教育有大量问题。\n\n老师主讲语法，会在语法上花大量时间。问题在于：基础差的学生根本听不懂语法，即使硬着头皮听也会频繁走神；而基础好的学生没有必要听语法。最大的问题是，听再多语法也无法提分，自信心就会受打击，觉得自己不适合学英语。\n\n其次，学校还经常组织英语考试和定时放听力。而听力属于\"会者不难\"，难者怎么听都没有用——本质问题还是在词汇量和语法。连直接看听力稿都看不懂，怎么可能听懂？我们跟踪往年大量学生的学习情况，发现很多乖学生每次都在基础差的时候硬着头皮跟着听完所有听力，做错了题目就各种分析，然后忽略了基础都没过关，根本没必要分析这些，做别的都没用。\n\n英语科学的学习方法很多，流派也各不相同，这里介绍一种最泛用也最高效的流派。\n\n### 1. 第一步：筛选薄弱单词表\n\n先买一本 3500 词，自己筛选一遍，右边打印意思。用英文输入法打字即可，速度很快，而且你能在大脑中过一遍，留下初步印象。没必要都记住。\n\n我们的目标是\"看到英文知道汉语\"，而不用反着来，更不用会写。读写都攻克已经反制了，效率极低。我们只有把要求缩减到最核心、最极致，筛查一遍，得到一张你的薄弱单词表，这张表就是以后你的主要功课目标。\n\n对于记忆方式没有太多要求，只要符合前面讲的记忆原理都没问题。但有个注意点：**必须先学会音标**，否则记忆速度会大打折扣。在会音标的前提下，用形象记忆法、词根词缀记忆法、谐音记忆法来记忆都行，看个人习惯。\n\n重点是每天晚上睡前的那次复习至关重要。我们的目的不是一次性记牢，而是考 6–8 次来巩固，所以必须做到睡前和醒后的两次复习，以及第二天晚上的第三次复习，再往后就可以不管了，周末再总复习。你能记住，但也可能因为刚看过中文意思而不算记牢了。只有在每周末复习这一周的内容，才算真正巩固。\n\n通过以上方式不断缩减自己的薄弱单词表，直到归零，就可以进行下一步动作。\n\n### 2. 第二步：大量阅读\n\n大量阅读包含这 3500 词的文章。你当然可以做普通的阅读题，但更快的方法一定是更加功利性的阅读——串联 3500 词的文章。你可以在网上搜索\"英语 3500 词串联文章\"。如果生词不多，只有几百个，也可以把这些词输入 ChatGPT，让它帮你生成专属于自己的生词文章；如果觉得文章用词太难，可以让它用词更简单一些。\n\n为什么这一步很重要？因为它符合记忆原理——需要在其他地方见过很多次才能记忆牢固，这在记忆原理那节课中有提到。此外，如果你用谐音、想象的记忆法，经过阅读的过程会让记忆提取速度更快，不至于阅读速度过慢。这是一种强大的内化和精加工过程。\n\n当你攻克 3500 词，你的英语已经到了不低的水平。\n\n### 3. 关于语法\n\n有人会问：语法怎么办？答案是：花一下午掌握基本语法和时态后就可以停下，更深入的语法不用刻意花时间去学。仅仅在阅读大量具体题目的时候，大脑就能自然习得。\n\n仔细回想一下：世界上是先存在英语这门语言，还是先存在语法？一定是英语。所谓语法，不过是很多人使用英语的一种约定俗成的习惯，是一种语言的规范定式。当你读多了句子、看多了文章，这些范式会自动印在你的大脑中，你可以不思考语法就理解所有复杂句子。\n\n对于这种能力，有些人称之为\"语感\"，实际上只不过是大量输入输出形成的神经元链接。如果你仍然不放心，我可以告诉你数据：我有很多学生对英语语法术语一窍不通，什么主语、谓语、宾语、补语一头雾水，但他们在阅读英语的时候，大脑中并不思考语法，只是单纯能看懂意思。这些学生英语也能考 130 分以上。你丝毫不用因为听不懂老师上课讲的语法知识而焦虑，大量阅读能让你的分数毫不落后。\n\n---"},{"k":"s3","h":"四、历史、政治、地理、生物","subs":["历史","政治","地理","生物"],"md":"先说生物——它是理科中的文科；地理是文科中的理科。但实际上这四门学科的学习策略有极大的相似之处，放在一起讲更有启发。\n\n这几个科目的课本作用远大于数学、物理这种学科，而老师对你的作用没有想象中那么大。就像英语老师一样，你问老师\"这个完形填空为什么选 A\"，老师和你讲一堆道理，你仍然觉得选 B 也说得过去，甚至正确答案可能就是 B——老师拿到的错误答案是 A，但因为这类题目的特殊属性，大脑会自动找一堆理由来验证 A 的正确性。以上几门学科中，地理和生物的这种属性少一些，历史和政治比较重。\n\n你会发现，老师要么说服不了你；要么说服你了，你下次遇到类似的题还是不会写。因为绝大部分老师是拿着参考答案讲题的，他们没有从零开始思考的过程。而且除了最顶尖的老师，实话实说，大部分老师的解析能力和解析思路其实也没有学生厉害——这是由刷题训练量带来的差异。\n\n对于这四门学科，自己刷题内化题目带来的思维惯性，起作用远比听老师讲 100 堂课重要。举个例子：生物大题中的专业术语和思考方向，历史大题中对采分点的敏感度，一定是大量刷题总结下来的知觉，这是绝无可能通过听课这种被动学习习得的。\n\n### 1. 基础差时：先看真题\n\n对于历史、政治、地理这三门学科，如果基础很差，最佳做法是：拿到三张左右外省的真题卷，跳过小题，直接看大题。大题看完后，自己在纸上写下思路——注意，即使零基础也可以这么做。\n\n这几门学科很特殊，每个中国人都能在史地政的大题上发表两句自己的看法，无关对错。你需要做的就是写下自己的思路和看法，然后对答案。你能看到自己的思路和答案的思路有极大的差异，在此过程中，你会有一种微妙的感觉：\"哦，我知道我看课本需要重点学习的是什么了。\"\n\n比如历史，你会发现：需要根据材料对一个会议的描述精准回答\"这到底是哪个会议\"；需要回答\"某个根据地在抗战中是什么地位\"；需要回答\"某一时期毛泽东思想最重要的理论成果\"。看到这些，你就了解：需要记忆历史过程中关键节点的名称、作用和地位，还要记忆不同时期的重要思想理论。而这些信息，只有你在看完真题后才能清晰感知。\n\n一句话总结：**虽然你一道题都不会写，但看完真题后，你看课本的效率会提升至少三倍，因为你知道中高考到底怎么考了。** 经过一段时间的训练，你会发现自己看历史课本时，大脑会自动归纳：这个事件的名称是什么、导火索是什么、作用和意义是什么、对后面产生什么样的积极和消极影响、拉高视野与其他事件有什么类似——这些都会在一瞬间完成。其他科目类似，效率极高。\n\n补充一点：零基础时生物的真题不用看，因为它需要基础，看了也看不懂。\n\n### 2. 通读课本 + 章节题 + 综合卷\n\n具体学习策略：先把课本通读一遍，了解个大概，然后刷本章节的题目。大概率不会写，因为你只是粗略过了一遍课本，并不记得细节。没关系，对应的题目有针对性，翻开课本把知识点一个个搞定即可。\n\n老规矩，每个科目准备一个零碎知识点本。刷题时把不熟悉的知识点抄进来，用碎片时间复习。\n\n把课本按这种方式速刷一遍后，直接刷综合卷。大题可以只写关键点。刷十套左右，就能根据错题定位出自己明显薄弱的章节，然后配合训练专题。\n\n给个参考标准：刷综合卷时，假如一天只主攻唯一一个科目，那么一天至少刷四套卷子。后面拿到自己的薄弱章节后，每天降低到两套综合卷的频率，其他时间都用来专题训练。\n\n记住：史地政三门很依赖题目和答案的质量。如果拿质量低的材料来学习，学到的题感就是错误的题感，这是大忌。其他学科可以稍微轻松，但史地政的题目千万别在网上随便找一些不知来源的，也别使用校外书店新出的不知名材料。请无脑直接用五三这种级别的资料。\n\n史地政大部分大题不难，你对课本掌握足够熟练就能拿分；而部分题目需要你对这门学科有种\"开悟\"的认识，也可以称之为体感。至于那种你无论如何都没思路、或者怎么想都想不完踩分点的题目，先放着——这里算是学科的难点，之后稍微复习一下错题、多反思，就能利用潜意识突破，而不用在这个瓶颈期浪费太多时间。\n\n经过测试，有一个细节：复习和反思这几门学科的难题时，最好处于一个很轻松的状态，这会大幅加快潜意识对它的吸收消化。原理不解释，照做即可，不要逼自己在状态不好的时候强行内化这些难题。\n\n### 3. 生物的特殊性\n\n写生物大题时不能用关键词替代，因为生物大题有一些套路化语言，可以理解为专业术语。只有你多次实打实地写下、和答案对比、多次重复后才能习得，这个苦功夫必须下。\n\n除了遗传题比较难，其训练方式无限接近于数学——用富兰克林模仿法来攻克会比较快。其他题目都比较简单，课本掌握到一定程度就能写对。核心在于零碎知识本的应用。\n\n---"},{"k":"s4","h":"五、化学","subs":["化学"],"md":"化学学科的突破往往需要一个\"开窍\"的过程，类似于物理，而其他学科基本不涉及这种突飞猛进的顿悟感。化学单独拿出来讲，因为它很特殊：它既有生物的大量零碎知识，又类似于物理的强推理。很巧合的是，通过大量验证，它的最佳学习策略刚好融合了生物和物理学习策略的各一半，甚至不用讲任何新的策略。\n\n**基础学习阶段**：和生物一样，不要看真题——化学的前置知识太丰富了，看了也完全看不懂。直接看课本，因为它的零碎知识点没有生物多。为了思路的连贯性，可以选择一次性看完一整本课本，然后在第二遍复习的时候，对照着题目来巩固。细节方法和生物一模一样。\n\n**重点突破阶段**：把课本以结合基础题的方式刷完一遍后，无缝对接物理的学习策略：分类刷题、大量刷，然后再刷卷和专项训练。专项训练对化学的重要性很高，同类大题最好拿几十道刷完，分析归纳的效果才显著。\n\n这个期间会产生大量自己完全无法解决的问题，最好找一位淘宝的大学生答疑。如果需要老师有耐心回答大量问题，也可以直接问。\n\n化学的思路比较\"四\"，它处于生物和物理两个极端之间，所以所谓的\"化学思维\"很难培养。在你养成足够的化学思维之前，你会发现它学得很痛苦，一直处于懵懵懂懂的状态。但别焦虑，那些化学满分的选手也是从这个阶段过来的。可能你从不及格到满分之间只差一两个月，差的就是所谓\"开悟的瞬间\"。这只能用日思夜想地琢磨这个学科，至少三周达成。\n\n总结一下：基础学习阶段，化学的学习和生物一样；重点突破阶段，它的训练量又极大，和物理一模一样。开窍前差别很大，所以要降低提升速度的心理预期。\n\n---"},{"k":"s5","h":"六、突破学校系统，重塑学习认知","subs":[],"md":"这部分内容并非大量干货的堆砌，而是打破你的旧认知，给你一个全新的学习视角。一旦建立起新的体系，你的学习效率会再上升一个维度。建议第一遍阅读时放慢速度，重在理解整体思路，而不是急着记笔记。\n\n### 1. 一个思想实验\n\n假设你现在刚 16 岁进入高一，三年后需要参加高考，这场考试决定你的存亡。而你被关在一个封闭的环境内出不去，你可以上网查资料，市面上提供所有的学习资料。在脱离学校和老师的孤立系统中，请问你会如何备考？\n\n请先仔细思考这个问题，形成初步答案后再往下读。\n\n如果我是这个人，第一步会看大量高考相关的文章、过来人的攻略、清北学生的访谈，对高中三年的学习规划、高效方法论有个比较深入的了解。毕竟完全脱离了学校环境，我得自己安排一整套应试体系出来。\n\n（这里插一句：这只是举例，实际学习中不必做这些工作——去看大量高考相关文章特别花时间，这些工作已经有人帮你做好了，直接看本文就能最大化提分、最大化节省时间。）\n\n下一步，一定会看往年真题长什么样子，知道需要把知识掌握到什么程度才能解题，题目的难度分布大概是什么样子。\n\n### 2. 逐科分析\n\n我发现语文和英语其实和初中差距不大，学习策略也应该类似。\n\n- **语文**：无非是用富兰克林写作法来模仿范文，之后再固化几个模板、备一些素材，方便任何一个话题都能套用。阅读就是多写、培养体感和固化套路即可。\n- **英语**：很简单，无脑背单词，之后大量训练，语法掌握个基础就行，进阶的可学可不学。毕竟大量阅读过程中，大脑就可以自动归纳语法。\n- **生物**：真题虽然一个都看不懂，但看到大题的填空很多，不像数学和物理一道大题就一个提问、需要深入思考和推理。我推测：填空越多，涉及的推理越少，学科越简单，其难度仅仅在于如何快速记忆、如何保证不遗忘、如何保证不遗漏。所以确定了生物的学习方法：以课本为主。极端的方法是把课本一字不落地全部背下来，一定能拿高分；更聪明的方法是看题目一般考哪些知识点，对应去记就行了。所谓的刷题，只不过是另一种形式的看课本、记知识点罢了。\n- **数学和物理**：真题和初中也类似，只不过公式更复杂、难度更大。这两门学科课本只是最基础的资料，对提分而言用处不大，真正要拿高分还是得往死里刷题，然后用大量费曼技巧来验证自己是否吃透这一类题。\n- **化学**：填空比物理数学多、比生物少，虽然题目一个看不懂，但大概率是处于生物和物理之间的类型——难度比较高但不算特别高，零碎知识点有点多但没生物多。那么这门学科的学习方式就比较特殊了：平衡看课本和刷题应该是重点。\n\n### 3. 规划安排\n\n因为英语、生物、历史、政治这类学科需要记忆的内容过多，前两年记住的内容很容易在最后一年大量遗忘，所以前两年就粗略学一学，留下一个基础印象即可，不必花大量时间。\n\n前两年需要花巨额时间的，一定是数学、物理、化学。因为这几门学科难度很大，从了解到理解到掌握熟练，每一步跨度都很大。这种大跨度的学科需要大量运用潜意识帮助大脑来类化信息，所以引出一条最有效的学习规划：**多次重复**。即把数学、物理、化学这三门科目完成不同梯度、难度的多次复习，类似高三的一轮二轮复习，每轮复习的侧重点不同。学校的三轮复习策略其实并不完美，它并不能让我把这三门学科掌握到近乎满分的水平。\n\n初步规划至少八轮复习，每轮之间的难度梯度更细微：\n\n- 一轮复习更基础、更粗略；\n- 二轮掌握稍微深一点；\n- 三轮掌握的程度才几乎和（别人）一轮差不多，能写中下难度的题目；\n- 四轮、五轮完成学校二轮的难度；\n- 七轮、八轮完成学校三轮的难度。\n\n**为什么第一轮复习要尽可能简单？** 因为在密闭空间中，最大的敌人不是没有老师同学，而是自己失去对一门科目的兴趣，或者对一门科目产生恐惧，导致三年都不想碰高考就完了。\n\n为什么会对一门科目恐惧？因为未知。很多学生会想：\"这里我都学不会了，后面不是更难了吗？完了，我不适合这门学科。\"然而事实上，越难的学科越学越简单。之所以难，是因为你没有建立这个学科的特定思维。只要完全吃透几个经典题型或者模型，建立了初步的数学思维、物理思维、化学思维，后面的路会越来越顺，甚至有些后面的章节客观上比前面的更简单——比如数学的函数是三年最难的章节之一，但它放在了必修一。\n\n克服对未知恐惧的方法，从来不是改善心态，而是把所有内容全部过一遍。即使理解不透彻、即使大量内容不懂，都没有关系。至少你知道课本上的内容就这么一些，它是有限的，从此你就不再会对科目产生近乎无限困难的心态了。这就是第一轮复习的意义——哪怕仅仅是看完了课本、把课本的课外习题写了、每个小节只写了十道题，都算成功。\n\n因为短期内集中突破一门科目更简单、反馈更快、更容易产生动力，所以我每天只安排一门科目的学习。而对同一类型的内容长时间思考会降低大脑效率，所以至少学习不同章节，而不是对着同一个章节反复学。或者干脆选择两门学科来集中突破：一门主攻，一门辅攻，从此不再学其他学科。时间分配大概是 6.5 : 3.5。\n\n此外，如果清楚自己的理科思维比文科思维强不少，就先主攻数学和物理。但如果理科思维没这么强，就先主攻化学，更容易出成绩，因为难度没那么大。\n\n然后会把高考真题按章节拆分，用真题的难度来反推\"我的知识需要掌握到什么程度\"以及\"我和真题答案之间到底差在哪里\"，以这种方式化被动学习为主动学习，并以此标准来看课本和刷题。至于每个学科怎么刷、怎么学，还是和前面讲的学科方法一样，几乎纯自学。\n\n关于提问：因为在密闭空间内不能花钱请淘宝的大学生答疑，就用 ChatGPT 代替。进行了五六轮的学习后，一开始主攻语文、英语、生物这三门。其实也不用进行八轮复习，因为内容深度不高——除了生物，其余两门四五轮就够了，然后就可以去参加高考。\n\n实话实说，速度快的话，一年半左右就能把三年内容全部学完，拿到 600 分以上的分数。并且无视智商。很多全国顶尖班级高一下半年就能把三年的内容学完，从高一就开始进入无数轮复习策略，和上述差不多。我见过的这种班级，数据比较好的清北率能到全班的 40% 左右，全员 985。\n\n### 4. 不要被学校体系驯化\n\n回顾上面的封闭环境场景，最大的顿悟应该是：原来不是必须跟着学校才能出高分。\n\n事实上，有一些高知父母强烈反对学校体系，让孩子一直在家自学，夫妻两人辅导孩子，16 岁就通过高考被清华大学录取。我强调过不止十次：学校体系一定是拖你后腿的，因为它只对群体效率负责，也就是班级平均分，而不对个体负责。如果你不是尖子生，就更没有享受针对性辅导的资格了。\n\n很多人被这一套不完美的体系绑架，形成了一些很负面的条件反射，比如：\n\n- \"完了完了，下周要期中考试了，我还没复习完\"——一想到就紧张发抖；\n- \"完了完了，这次又考砸了，同学又超过我了，家长肯定又要失望了，好绝望\"；\n- \"完了完了，这节课走神了，没听老师说这节课很重要，不听课就完了，我怎么办\"；\n- \"完了完了，老师说一模成绩和高考成绩没有差异，我成绩已经定型了，好无助\"。\n\n这种\"完了完了\"，在学校体系中至少还有 100 个，而每一个都是毫无意义的深度精神内耗，百害而无一利。很多学生甚至会自我 PUA：今天没做完计划的 50 道题就开始焦虑，今天没完成作业就开始恐惧。然而，他们早已忘记：做作业、考试、听课只是手段，提分才是目的。从来没有哪一种学习手段是固化的、是必须执行的。\n\n我经常让一些基础差到离谱的学生离开学校去找一对一，他们普遍和我说害怕，怕离开学校会有更多问题。我经常让学生不写寒假作业、暑假作业，因为有些老师基本不会讲解甚至没有答案——没有反馈的刷题还不如不刷，但学生普遍没有勇气这么做。我也经常让一些基础差的学生暂时不参加考试，因为都不会，考了等于白考、浪费时间。我也让他们请假回家一周恶补基础，他们和我说不敢，怕老师请家长、怕自己落后进度。\n\n你能看到问题所在吗？什么叫落后进度？你一年就能学完高中内容，你是不是无视进度了？有人前两年成绩都已经两三百分，高三逆袭 600 分，他们之前有管过进度吗？\n\n千万千万不要被这套体系驯化，要时刻学出自己的节奏。就像上面讲的封闭环境一样，从始至终我都有自己的计划、自己的节奏，有问题就问 ChatGPT——它们永远是我的辅助，我才是中心。同样，你在学校这种非封闭环境，就把老师当成 ChatGPT 即可。你永远要有自己的针对性学习计划，你永远要对自己负责。\n\n这部分我认真讲，是因为利大于弊，刚好是我的薄弱环节，而不是因为我怕被批评、请家长。\n\n### 5. 澄清\n\n上面提到的学习策略只是无数高效策略之一，并非唯一解。你可以根据前面讲的学习原理，设计出很多种高效的学习策略。只要符合认知规律和学习底层逻辑，都是高效的。比如也不一定要设计八轮复习，不一定非要先数学、物理、化学。还是那句话：学习是你自己的事情，你必须要有自己的规划和节奏。之前你可以说自己不会学习、没有学习方法、不懂学习原理，但本系列逆袭课都教给你了。现在开始尝试自我安排，别逃避责任，请鼓起勇气对自己负责一次。"}]};
+
+</script>
+<script>
+window.__BAND__={"intro":"说明：以下内容整理自我的经验总结，讲的是不同分数段学生的策略选择、题目难度的应对逻辑，以及一些比方法更底层的思维问题。","sections":[{"k":"b0","h":"一、学生分数三阶段与题目难度三阶段","md":"### 1. 学生分数三阶段\n\n根据我这些年的观察，学生的水平大致分为三个档位：总分 470 以下、470 到 570 分、570 分以上。\n\n需要说明的是，有些学生偏科严重——可能总分 470，但英语 50 分、数学 140 分。这一部分只讨论各科分数都比较平均的学生。从后面开始，我会按各科分数来划分低、中、高三个分段，分别讲具体高效的操作。\n\n#### （1）470 分以下\n\n总分 470 以下的学生，对很多基础知识都不太熟悉，对丰富的解题技巧更是一知半解。他们在试卷上的表现是：基础题能对一部分，中档题做得慢且正确率不高，难题基本没有任何思路。\n\n首先给这类学生一个信心：100 多天从 300 多分考到 600 多分的学生是存在的，而且不少。你能逆袭的关键，是你相信自己可以逆袭。其次才是各种学习方法。所以希望大家不要失去希望，不要听信某些自己都没活明白的老师说什么\"一模决定论\"、什么\"高三一轮之后成绩就固定了\"。大家尽量离这种言论远一些。\n\n处于 470 分以下，你唯一该做的事情就是：打基础，打基础，打基础。不要听别人说什么刷题、什么题海战术、什么查漏补缺——那些都不是你这个阶段应该做的事情。\n\n比如刷题，它的作用之一是增加解题熟练度、保证考试时间能做完试卷，更多时候适合成绩中等偏上的学生训练，而不是现在的你。\n\n再比如查漏补缺，更适合基础知识掌握不错、但解题技巧没跟上的学生：他们需要大量写题定位漏洞，然后再训练同类题型。但你现在连基础概念都没弄清楚，写那些知识点组合丰富的题目对你毫无用处，只会徒增焦虑。而且你清楚地知道自己哪些章节不懂、哪些知识没学会，你不需要查漏补缺——你对自己知识漏洞的定位本来就很清晰。\n\n再比如，一些科目老师为了自己的绩效，强迫所有人都花不少时间在语文和英语上。但现在基础薄弱的你，其实完全不应该在靠长期积累才能产生质变的科目上花太多时间。你最多抽时间背一下英语单词；语文这块儿看我的课，或者看一些基础的东西，先完全放着、不学都可以。\n\n因为人不是机器，不可能没有情绪。情绪上最重要的是短期内先看到自己的进步，看到付出确实有意义，然后才会产生巨大的学习动力。让基础薄弱的学生先学语文，几乎等同于让他放弃希望。\n\n上面说的这些，很多都是我见过学生踩过的坑：盲目听信学霸说要刷题，于是一知半解地刷完一张又一张卷子，结果毫无进步；听信老师的话要多学语文和英语，结果大部分语文和英语老师极差无比，分数毫无变化，于是沮丧、放弃，觉得是自己天赋不行；听信同桌说最快的提分方式是查漏补缺，于是天天写题、找漏洞、改错，但对每道题的来龙去脉都无法理解透彻，成绩不增反降。\n\n刷题也好，查漏补缺也好，重视语文英语也好，这三个说法都没错。错就错在成绩低的学生没有判断能力，不知道这些策略背后的适用条件，不知道自己当前阶段不能使用这些策略，甚至不知道是否应该使用，于是浪费了大量时间。\n\n就像如果你听我的语文课，语文是可以放到一开始就去训练的；但如果你听的是其他语文老师完全给你过课本、过题目，那就没有任何必要。\n\n回到低分段：你们唯一该做的事情就是打基础，应该以最快的方式把所有知识点学会。而且这个\"学会\"不能是自嗨，不能是你认为学会了但其实没学会——必须以能否做对应知识点的基础题作为判断依据。做题本身也是一种对知识点的强化理解和记忆。具体怎么打基础、怎么快速学会高中所有知识，我在后面低分段部分详细讲。\n\n#### （2）470 到 570 分\n\n这类学生基础知识点已经掌握得不错了，虽然有漏洞，但漏洞控制在总知识的 10% 以内。对这部分学生，就不能无脑学简单的知识了。最应该做的事情有三件：\n\n1. 查漏补缺；\n2. 提高做题速度；\n3. 学会灵活组合多个知识点和解题技巧，来解决中档题和中高档题。\n\n这类学生要有一个目标：看到一个知识点，迅速想到它会以什么形式出现在题目中、出卷人会如何利用它来考察你、它还能和其他哪些知识点结合在一起、关于这个知识点的经典题型的经典解法是什么。\n\n#### （3）570 分以上（口播中也称 600 分以上）\n\n最高分段的学生，首先要注意科目的平衡，专攻弱势科目。比如语文 115、数学 140、英语 138——虽然语文分数也不低，但明显低于其他两科水平，这个时候就应该在语文上下功夫。\n\n其次要注意难题的攻克。比如数学的圆锥曲线、导数等压轴题，文综理综里面逻辑链条长、设问间接、知识组合复杂的题目。难题的攻克逻辑和其他题目都不一样，需要换一套打法。\n\n最后，这类学生要注意考试的稳定性：状态、情绪、低级错误控制等等。要做到题型流程化、去情绪化，一拿到卷子就快速进入状态。\n\n以上从宏观层面勾画了不同分段学生的蓝图，你可以简单对号入座，检测一下自己目前的学习策略是否存在问题。具体内容留到后面三个分段部分。\n\n### 2. 题目难度三阶段\n\n深入理解不同难度题目背后的出题逻辑和应对方式，很重要。\n\n**简单题**：知识单一，套路化严重，不存在太多灵活性。只要你会这些知识点，几乎就能拿分。比如数学中的复数、向量，套路化严重的线性规划。\n\n**中档题**：多个知识点组合，有一定的解题技巧融合在题目中。比如数学的立体几何，如果你不建立空间直角坐标系、单纯用几何法解题，不管是证明垂直还是平行、算余弦还是正弦角，都涉及多个知识点，并且涉及做辅助线等技巧。\n\n**难题**：问题的高度复合，涉及更多知识点，计算量大、逻辑链条长。最重要的是，越来越多的高考难题开始创新，而解决创新的唯一杀器就是四个字——底层思维。\n\n底层思维在数学中的体现是数学直觉、数学思维，在英语中的体现是语感。要培养这种底层思维，有一个关键词：**大量**。大量意味着你要写海量的难题，尽量是不同的难题。因为底层思维是适用性最广泛的题目共性，是一种类似于直觉的、不可解释的思维倾向。你必须见过足够多的题目、足够多不同的题目，才能从这些看似完全不同的题目中总结出隐晦的共性。\n\n有些数学很好的学生做难题，别人问他为什么能想到这一步，他会说\"我也不知道，就是一种感觉\"——这就是底层思维。\n\n不过我需要提醒一点：即使你在 600 分以上攻克难题，也应该是你实在没地方可以提分之后的选择，而不是你仍然存在薄弱科目时、为了证明自己很聪明的选择。因为即使你花 50 小时专攻数学压轴题、见过了十种不同的题型，你仍然有可能在最后的高考中写不出新的一题——重视创新的高考可能会出第 11 种题型，你没见过，又刚好没想出来。\n\n### 3. 固定思维与成长思维\n\n在本部分最后，我要讲一个特别特别重要的概念：固定思维和成长思维。这两个概念来自一本很出色的书——《终身成长》。本书的作者研究影响人成功与否的因素，发现除了智商、情商以外，这两种思维在人的成长路上发挥着极其惊人的作用。\n\n**固定思维者**认为，自己包括智力在内的所有能力都是固定的，自己要么好要么差，不认为自己可以发生翻天覆地的改变。所以他们拼命想证明自己的实力、隐藏自己的弱点，比如不懂装懂、不喜欢问老师同学题目，再比如喜欢用难题来证明自己的聪明。\n\n**成长思维者**认为一切能力都是可以发展的，包括自己的智力。他们永远在成长的路上，从来不认为自己失败了，只会觉得暂时还没成功。他们对证明自己实力一点兴趣都没有，因为他们认为实力是一直进步的，当下的实力根本没有任何参考意义。他们的兴趣在于自己是否有进步、是否学到了新东西。\n\n我从事教育这么多年，一个令我颇为震撼的结果是：往年那么多完成几百分逆袭的学生，绝大部分都是成长思维者。他们考试时遇到不会写的题目，没有太多紧张感和焦虑感，反而会挺激动，觉得把这些题目攻克了又能提几分。他们不在意考试的成绩，只在意自己是否通过考试检测出了自己的问题。也正因为不在意成绩，所以不在意同学的目光、家长的批评、老师的施压，不会发生内耗。所以他们的高三压力比其他同学少甚至十倍，提分也自然快很多。\n\n他们不会不懂装懂，而会问任何一个能帮助他眼前解答这道题目的同学，即使这个同学成绩比自己差得多。他们不会在有弱势科目时仍然花大量时间做难题来证明自己的优越，而是会根据自己的情况合理安排复习计划。\n\n我希望读到这里的任何一位同学，都能试着让自己向成长思维者靠拢。无数研究证明，大脑可塑性极强，\"智力是天生决定的\"这种论调早就被推翻了。而且学习是有加速度的，你越学习，学习对你而言就越轻松。所以无论你现在学习多差，都不要放弃。希望我们都在成长之中，都应该像成长思维者一样看待自己。加油。\n\n---"},{"k":"b1","h":"二、低分段学生的高效规划","md":"本部分讲低分段学生应该如何正确进行学习规划、有哪些致命的坑不能踩、有哪些科学的策略可以采用。考虑到偏科的情况，分数划分比上一部分更细，按科目分别划分。\n\n**低分段的各科标准**（语数外 150 分满分，物理、化学、生物、历史、政治、地理 100 分满分；其他地区可按百分比判断）：\n\n| 科目 | 低分段 |\n|---|---|\n| 语文 | 低于 90 分 |\n| 数学 | 低于 95 分 |\n| 英语 | 低于 95 分 |\n| 物理 | 低于 60 分 |\n| 化学 | 低于 60 分 |\n| 生物 | 低于 60 分 |\n| 历史 | 低于 60 分 |\n| 政治 | 低于 60 分 |\n| 地理 | 低于 60 分 |\n\n如果你总分不低，但任意一科属于低分段范畴，那也必须按照本部分的内容来学习这个科目。相反，如果你每一科都高于上述标准，可以直接跳过这一科。\n\n上部分讲过，这个分段最大的核心就是打基础，除此之外不需要任何其他操作。\n\n### 1. 语文和英语暂时搁置\n\n对于语文和英语这两个学科，可以暂时完全搁置，一分钟都不学——除非你看过我的语文思维课。如果你英语基础太差，也不需要做任何和英语有关的题目、作业。\n\n认知科学的研究表明，人脑对高频闪现的知识，比整段时间纯记忆的知识要敏感得多、记忆也牢固得多。每次花 5 到 10 秒看着它、看八次左右，记忆效率比整段死记高至少五倍。\n\n不必给自己安排太多任务，一天记五个十个都可以。不要怕时间不够、记不完——学习和记忆都是有加速度的，你记得越多，之后的记忆越快。我之前有些学生通过反复训练联想记忆法，而高考的核心词汇也就 3500 个。我说这个数据，不是让你一天也记 1000 个，不是给你徒增压力，而是告诉你：时间永远是够的，不要害怕来不及。\n\n之所以不建议低分段花大量时间精力去学英语和语文，是因为根据我的经验，**短期的正反馈大于一切**。只有你看到那些确确实实在两三周内把一个科目提了二三十、三四十分，才会坚信\"努力会有回报\"这句话，才会打破之前的自我怀疑，从内耗、纠结、自我否定的状态，慢慢进入只关注眼前学习的心理状态。到那个时候，学习才真的起飞。\n\n为什么我说如果你听过我的语文课，可以不用在意？因为我的语文课是短期提分的。但我并不是在这里宣传这个东西——你们如果有其他的语文老师，我个人其实就没有那么建议。\n\n### 2. 一个必须提醒的现象\n\n我要强调一点：学会知识点并不意味着你会写题。除了最最简单的题目，从知识点到能运用知识点解题之间，还差了一个东西——解题经验或者说解题技巧，这个必须在大量刷题之后才能获得。\n\n但低分段学生的首要任务并不是刷题。所以在部分科目，比如理科的物理、文科的地理，即使你学会了很多知识点、打牢了部分章节的基础，分数可能变化也不大。我在这里提醒你：这是正常现象。\n\n你检测自己是否进步的标准，千万不要看卷面分数，而要看你能否把每个章节的知识点复述起来、能否在白纸上把每个小节的重要知识都默写出来。\n\n### 3. 打基础的第一步：消除陌生感和恐惧\n\n说完了语文英语，我们详细讲\"打基础\"这三个字，这是本部分的重中之重。基础要怎么打？怎么加强学习知识点的速度？怎么检测自己是否真的理解了知识点？\n\n打基础的第一步，是消除陌生感和对未知难度知识的恐惧。这是大部分低分段学生需要克服的第一个问题，也是前期特别大的问题。\n\n很多人都有类似经历：遇到一个未知难度的事情，不知道要做多久、不知道自己能不能完成，于是触发拖延症、触发抵触感，不敢迈开第一步。学习也是一样——基础太弱，不知道这本书这个章节讲了什么内容，回想起自己一直以来这么低的分数，于是导致无穷无尽的拖延，对不熟悉内容产生强烈的心理抵触。\n\n这种抵触来自潜意识、来自感性大脑，和人的理智无关。所以即使你强迫自己去看书、去认真学习这一章节也无济于事；即使你强迫成功了，逼自己好好看书，但由于内耗严重，你根本无法集中注意力，效率当然特别低下。\n\n破除这种抵触感的方法只有一个：**消除不熟悉感和压力感**。只有当大脑消除了对一件事的不熟悉之后，才会真正从潜意识里、从感性上不排斥它，甚至会喜欢它。\n\n我们一定要明确一点：你不喜欢学习、不喜欢这个科目，其实并不怪你。所有人都不喜欢不熟悉的事物，这是大脑的生理特性决定的。一定不要自责——一旦你开始自责和内疚，就又进入了内耗的怪圈。\n\n那么，应该如何消除不熟悉感和压力感呢？最重要的一点是：**不要有过高的期待，要明确知识点和题目的关系。**\n\n什么意思呢？很多人一想到数学、物理、地理这种科目，就会联想到那些根本看不懂的题目、那些灵活多变的中高档题，于是对眼前的知识产生了很深的恐惧，压力感也随之而来。然而我们一定要清楚：知识点和灵活多变的题目是分离开的。知识点并不难，并不需要花很多时间精力来理解，并不需要任何所谓的学科天赋。\n\n比如一道最复杂的数学导数题，它在课本上对应的基本知识点也就是 f(x)=x²、f(x) 的导数等于 2x，仅此而已，普通人几分钟就能完全理解并学会。我曾经让学有余力的初三学生去看高一的化学课本，其中一些学生花了一下午就看完了整本教材；我考察他们一些最简单的基本知识，他们大多数也都能答得上来。\n\n这说明什么？单纯从知识点出发、从课本出发来打基础，这根本不难，根本不需要给自己那么大的心理压力。很多压力都来自你自己，来自对失败的恐惧。而现在你只需要给自己一个尝试的机会，想着书中的知识，不要想着那些令人头疼的题目——你迟早会攻克它们的，它们没那么可怕。\n\n### 4. 具体怎么打基础\n\n到这里，低分段的学习策略已经很明确了：心无旁骛地看课本，不要在意任何题目，不要再想\"这么简单的知识，即使我学会了考试也不会\"这种问题。\n\n你只需要从头到尾把课本看一遍，了解一下大概的知识。能第一遍弄懂的地方就尽力弄懂，弄不懂的地方先留下来做个标记。切记不要给自己任何压力，逼自己弄懂每一个知识点——没这个必要。\n\n看完第一遍课本后，你看着课本的目录，尽量去回忆每个小节的内容。有时候一整个小节都完全回忆不出任何有用信息也没关系，这很正常。然后你需要看第二遍课本。\n\n**为什么课本要看两遍？** 因为第一次看课本的目的是消除不熟悉感，让大脑对整个课本的内容有一个基本了解，从而使大脑第二遍学习的时候能真正专注于知识。这相当有用，也用到了认知科学的手段来强行使大脑调配到最高效的状态。\n\n第二遍看课本的时候，你要尽力把所有知识点都弄懂。这对于基础不好的学生来说很有难度，所以我推荐一本系列教辅——《资源库》。所有科目都有这本书，特别厚，包括了几乎所有本科目的知识点。不要把它当成一本从头看到尾的教辅，而是要把它当成字典来用：当你看书遇到不理解的知识时，就翻开这本教辅，像查字典一样查阅里面对应的知识点。\n\n看了《资源库》里面对知识点的解释，如果你还是不懂，就可以去问同学或者老师了。因为这时你已经深入思考过这个知识点了，所以问别人时，你大概率会一点就通，不会花费多少时间。\n\n当你把整本书的知识点都学完后，请你拿出一张纸，按章节和小节划分，看着课本的目录，尽量回忆这个章节的知识点和内容，然后把重要知识点默写下来。可以用关键词概括来节省时间。没写完一整章的内容，就回头翻开这一章每一小节的课本内容，和你纸上所写的内容进行比对，看自己哪里写错了、哪些知识点忘记了，然后重点复习。对比完毕后再开始默写下一章的内容，直到把整本课本的内容都默写和对比完。\n\n最后还有一点需要注意：有些科目的知识点需要和题目配合使用，才会理解得更深刻，比如数学公式、物理公式、地理概念。对于这样的科目，我建议你可以做一些简单题来验证自己是否真的掌握了这个知识，而不是仅仅死记硬背住了公式。这些题目包括所有课后习题。\n\n此外，我推荐一本资料：清华社的《基础 2000 题》，这些题目都很基础，而基础题正是低分段学生需要的。对于中档题和难题，我们直接跳过就好了。千万不要因为想证明自己的优越感而死磕难题——不是不让你磕，而是现在时机未到。即使难题被你解出来了，你的学习效率也很低。\n\n---"},{"k":"b2","h":"三、中分段学生的学习策略","md":"本部分讲中等分数段的学习策略规划。先看各科目中等分段的判断依据（语数外 150 分满分，物理、化学、生物、历史、政治、地理 100 分满分；其他地区可按百分比判断）：\n\n| 科目 | 中分段 |\n|---|---|\n| 语文 | 90–115 分 |\n| 数学 | 95–125 分 |\n| 英语 | 95–125 分 |\n| 物理 | 60–90 分 |\n| 化学 | 60–85 分 |\n| 生物 | 60–75 分 |\n| 历史 | 60–80 分 |\n| 政治 | 60–80 分 |\n| 地理 | 60–80 分 |\n\n对中等分段的学生来说，最需要做的已经不是打基础，而是**查漏补缺**和**对中档题的完全掌握**。\n\n### 1. 查漏补缺：从知识点端下手\n\n第一，从知识点端下手，迅速过一遍——除了语文和英语以外，所有科目的全部知识点。如果发现有自己不记得或者记错了的知识点，就翻开课本和《资源库》这本资料更新自己的知识体系。这个过程比较简单，一般两周左右就能完成两到三个科目的全部知识点检查。\n\n那么，如何高效地一遍过知识点呢？理综三科和文综三科的知识点都特别多，概念、事件、公式零散，知识加起来就上千个。这里推荐大家购买一本书——《高中知识清单》，直接快速翻看：自己知道的知识直接快速跳过，不知道的或者记忆模糊的重点学习。\n\n经过了知识点的查漏补缺，各科的知识漏洞已经少之又少了，这个时候就可以进行第二步：题型解法的查漏补缺。\n\n这里我再三强调一下：上面讲的知识点查漏补缺方式相当重要。往年很多学生走了很大弯路，他们用刷题的方式来检查自己对知识点的掌握、检查自己还有没有不熟悉的知识点。这种方法确实能够有效检测到不熟悉的知识点，但效率太低太低——你花一分钟在《知识清单》上发现了知识漏洞，很可能要花上几倍甚至几十倍的时间，才能刚好刷到对应这个知识点的题目。既然这样，不如直接从知识点端口入口，对所有高考阶段要求掌握的知识点一网打尽，这样的效率会高很多。\n\n最后再提一句：如果你基础不好，不要按照这种方法来查漏补缺。因为你翻开《知识清单》，发现 90% 的知识都不会，扑面而来的是对不熟悉的抵触感，而不是找到自己知识漏洞的欣喜，这样的效率反而很低。一定要等到你本科目处于中等分数水平、对大部分知识的掌握都不错之后，再使用本方法。\n\n### 2. 查漏补缺：题型解法\n\n有一部分学生一味重视基础、重视核心知识点，但忽略甚至厌恶刷题，觉得那是死板的填鸭式学习。我在此说明：**刷题一定是高考的重中之重。** 特别是当前的高考形式，题型创新多变，你不仅要刷题，而且要从海量的题目中总结、归纳出共性，归纳出题型的通用解法，这样才能在规定的考试时间内做得又快又对。\n\n那么，题目到底怎么刷才是效率最高的呢？答案是：**专项训练**。\n\n操作很简单：找到你最近五到十次的考试卷子，或者找到你自测的卷子，把自己经常错的题目收集在一起，在一张纸上记录这些题目属于哪个章节、属于哪种题型。这张纸就是你当下收集到的自己的薄弱环节。\n\n接下来，根据每道薄弱题型，你需要找到至少三道同类型的题目来写，当然能找到同类型题目越多越好。写完之后对答案、分析思路，从多个类型的题目中总结出共性、总结出解题的通用规律，然后把这些题目放在一边，整理好收起来。\n\n过一段时间再把它们拿出来看，遮住答案，只看题目重新做一遍，看能不能做出来。如果可以，就过这些题目，扔掉都可以——因为即使不扔掉，你也不会再看。如果不能做出来，就在纸上写下你的思路，再对答案，看你的思路哪里错了、是从哪一步断掉的。\n\n这个操作需要你大量的题库。我推荐大家把各种卷子都买齐，像《高考必刷卷》《金考卷》之类的高质量试卷都可以买一份。不要可惜于从整卷中找固定的题目而浪费了整卷价值——高考的试卷特别特别多，绝大部分人高三的都做不完，不用担心浪费问题。\n\n除了试卷外，还有两本资料——《高考必刷题》和《高考题库》，质量都比较高，题目量也很大，特别适合用来专项训练。\n\n在大量刷题的过程中，中等生会遇到一个问题：虽然自己对于课本上的知识已经烂熟于心了，但高考会考很多和课本有关、但不直接出现在课本中的知识，比如数学的二级结论。有些同学的策略是直接买一本数学二级结论的书，或者买一本地理、生物、历史拓展知识的教辅，一个接一个背。\n\n我强烈不建议这样学习——这种学习属于被动学习范畴，效率相当低下。效率高十倍的做法是：你先写题，发现这道题中需要用到某个二级结论或者某个课本中没有的知识，你再根据这道题目从教辅中找到对应的知识，仔细学习。\n\n因为前一种学习方法是漫无目的地记忆拓展知识，并不知道这些知识可以用在哪里，记着记着就走神了；而一旦你带着目的去学习这个知识，定位到教辅中对这个知识详细讲解的地方，你就会高度集中注意力来学习。\n\n### 3. 对中档题的完全掌握\n\n中档题是对多个知识的交叉运用，比基础题灵活得多。对于很多中高档题，我们往往会出现这种情况：老师讲的时候听得懂，自己写的时候却完全不会了。为什么会这样？\n\n举个例子：老师讲题就好比你在开车走了一段距离，遇到了一个三岔路，老师告诉你应该选左边那条；走了一段距离，又遇到了一个三岔路，老师告诉你该走右边那条，所以你走到了终点。然而如果你脱离老师独自刷题，实际情况是：每当你遇到三岔路时，老师不告诉你该往哪边走，你必须自己判断应该怎么走。这个判断过程往往就是思路卡壳的过程。\n\n怎么解决这种情况呢？很简单：如果一道题你刚开始不会做，老师讲完之后你发现你听懂了，这时你要提醒自己——现在的自己有 80% 的可能并没有完全掌握这道题。然后自己给自己把这道题讲一遍：能讲出来每个岔口处为什么要这么选择、为什么要这么思考、你的思路是什么。如果你的推导能顺利走完全程，那么证明这道题你是真的懂了，并且现在的你知其然也知其所以然，你甚至可以做到同类题的举一反三。否则，即使你听懂了老师讲的内容，下次考试遇到也无法解出来。\n\n### 4. 做题速度：20% 强扣法则\n\n中等生还有一个问题：写题速度不够快，导致没有时间检查，甚至连数学、文综、理综这样的科目还经常写不完。\n\n如果你速度不够，请做这样的一个操作：你在家写一整套卷子的时候，拿个手机对自己录像，保证能录到自己的手和卷子，然后按照考试规定时间写完卷子。写完之后检查录像，看自己在各部分的题目上花了多少时间。通过观察录像，能明显知道自己在整场模拟考试各个部分的时间消耗，从而得知自己对各个题型的熟练情况，然后加以专项训练。\n\n此外还有一种特别常见的现象：学生在每道题上花的时间都差不多、都偏慢，所以整体而言就写不完卷子。根据我之前对学生深入的观察，我知道为什么会发生这样的情况。\n\n不少学生做题的时候很纠结，特别是选择题，总是在一两个选择之间无法取舍，即使他 95% 确定选项是对的，但就是迟迟不敢落笔。还有的学生害怕考试分数带来的后果，他们会无意识地对每道题都过于谨慎、过于放慢自己节奏，并且这种谨慎和慢已经成为一种固化的习惯，导致每次试卷都很难做完。\n\n对于这种情况，这里提供一个粗暴但有用的方法：**20% 强扣法则**。意思是把一场考试的时间强行扣除 20%。比如数学刚好是 120 分钟，就强行扣除 24 分钟，逼自己在 96 分钟内写完整张卷子。\n\n有人可能会疑惑：\"我本来就写不完，你怎么还扣我时间呢？\"这里的\"写完卷子\"其实是一种以最快速度的方式写完，不必在意正确率，不必在意每次下笔是否已经 100% 确定答案，按照自己的潜意识也好、体感也好，快速写完就可以。\n\n这种训练能改变一个人拖拖拉拉的考试习惯，强迫一个人以写完卷子为先，强迫一个人在最短的时间内做到准确率和速度的均衡。不会再考虑到底选 A 还是选 B，而是只要认为选项正确的可能超过哪怕 1%，就直接无脑选。通过这种方式，能把一个人在考场上的内耗降到最低，把效率提到最大。\n\n为什么这么说呢？因为你不确定选 A 选 B，本质而言是你知识点掌握不牢固。不管你纠结多久，你永远不可能完全确定选哪个，这时你花费的所有时间都是无效时间。因为只要你考试完翻开课本、找到对应的知识点，这个纠结立刻就消失了，你的知识体系瞬间得到了完善。而消除内耗的最优解就是六个字：**零纠结，直接学**。\n\n最后给中等分数段的学生推荐两本质量特别高的资料：《600 分考点 700 分考法》和天星教育的《试题调研》。基础不好的时候不建议碰这两本书，但如果你基础还可以，那这两本书是适合你这个分数段的。\n\n---"},{"k":"b3","h":"四、高分段学生的学习规划","md":"本部分讲高分段学生的学习规划路径。各科高分段的判断标准（语数外 150 分满分，物理、化学、生物、历史、政治、地理 100 分满分；其他地区可按百分比判断）：\n\n| 科目 | 高分段 |\n|---|---|\n| 语文 | 高于 115 分 |\n| 数学 | 高于 125 分 |\n| 英语 | 高于 125 分 |\n| 物理 | 高于 85 分 |\n| 化学 | 高于 85 分 |\n| 生物 | 高于 80 分 |\n| 历史 | 高于 80 分 |\n| 政治 | 高于 80 分 |\n| 地理 | 高于 80 分 |\n\n高分段的学生基础知识掌握特别出色，知识漏洞很少，对各类解题技巧有较高的熟练度，简单题、中档题、中高档题都能在规定时间内解决。他们所有提分动作都围绕四个字：**精益求精**。\n\n精益求精分两个方面：\n\n1. 对难题进行大量训练，比如数学、物理、地理的压轴题；\n2. 对难度不高但上限高的细节进行不断精进。比如语文训练各大主题的作文十到二十篇，不断找老师改作文的质量，之后考试作文都向这十到二十篇优质作文上靠，从而获得更高的分数；再比如背完英语 3500 词核心词汇，再去看英语文章、背往年高考的完形填空，形成更强的语感，从而获得更快的速度和更高的分数；再比如分析海量历史大题，从一个更宏观的视角来获得更强的历史分析能力。\n\n### 1. 关于难题训练\n\n首先需要注意的是，难题训练的收益要因人而异。如果你平时曾经独立解出过数学、物理、地理这种科目的压轴题，那么你可以花时间来训练难题；但如果你平时一次都没独立解出过压轴题，那就要三思而后行了——可能你把时间花在精益求精的第二方面，也就是对难度不高但上限高的细节进行不断精进上，会好很多。\n\n虽然能否解出难题和天赋并无关系，但和人的思维方式、学习方式有关，而思维方式又是我们这么多年学习养成的下意识习惯，很难短期改变。所以不建议强行硬刚难题，毕竟还有那么多其他地方的分数我们可以拿到。\n\n而且难题的创新和变式比中档题要多得多、也复杂得多。很多数学难题甚至是大学里高等数学中的变形。即使你通过记忆的方式熟记了 20 种压轴题的解法全流程，很可能高考考的是第 21 种你没见过的情况。如果你没解出来，之前在难题上付出的所有时间都白费了。\n\n如果你符合我上面说的攻克难题的标准，那么请往下看。\n\n**首先要避免的问题是注意力空转。** 也就是说，看着题目在头脑中一片空白，根本没在思考，转眼过去一看时间，发现已经浪费了一二十分钟。这种现象在你写数学集合、复数等题目时根本不可能出现，因为你瞬间就知道要往哪个方面思考，注意力会特别集中。只有当你没有任何思路、根本不知道从何入手时，才会发生注意力空转。\n\n所以我建议大家做一个**乘 1.5 原则**：每次考试你留给这道压轴题的时间乘以 1.5，就是你允许自己思考这道题的最大时间。比如你每次写到数学最后一题时只剩下 15 分钟，那么你平时训练这道难题时就不能思考超过 15 × 1.5 = 22.5 分钟。一旦超过，注意力空转现象会特别特别严重，毫无意义。\n\n**此外，攻克难题切忌死磕一道题。** 妄想通过自己无与伦比的举一反三能力、触类旁通能力，就把这道题吃深吃透、吃到其他类型的题目自己都能解决——这种想法必须抛弃，因为它违背了认知规律。\n\n机器学习中有一个概念叫做\"过拟合\"：在一个局限的局部数据中疯狂找通用规律，导致这个规律只适用于这些局部数据，而不适用于更广泛的数据。死磕一道题也是一样——人脑永远无法从任何一道题中找到特别广泛的底层逻辑，而这种底层逻辑才是解决所有难题的最大杀器，它的名字叫做数学思维。\n\n所以正确的做法是：疯狂刷难题，大量找难题，反复总结、归纳、分析这几十上百道难题，从看似毫无规律的题目中找到真正的共性、真正的底层思维。\n\n其实，从物理、地理、化学科目的难题攻克所花时间，要比数学难题少得多得多。如果大家物理、化学、地理这几门科目的成绩没有特别顶尖，更建议把这些科目的难题分先拿到。\n\n### 2. 精益求精：少犯低级错误\n\n现在说精益求精的第二个方面：对难度不高但上限高的细节进行不断精进。其中一个值得精进的细节，就是少犯甚至不犯低级错误。\n\n低级错误包括：把题目中错误的看成正确的；明明想选 A 结果选上了 B；漏掉题目中一个条件导致半天写不出来；计算错误等等。\n\n低级错误的发生，大部分原因在于**注意力分配不均**。举个例子：如果你的数学高考考的是 50 以内的加减乘除，一共 25 道题，你觉得会算错吗？大概率不会，因为你所有注意力全都放在计算上。但如果一边让你看题干提取信息，一边让你思考题目中知识点的关系，一边留意草稿纸是不是不够用了，一边让你计算，这时候你算错的可能性就高出了很多很多——因为大部分注意力在思考题目上，并不在计算上。而一旦注意力被拉扯，出错就在所难免。\n\n所以我们需要做这样一件事情：分析自己错题时，把所有犯错误的题目整理在一起，过几天后重新写一遍。写完之后回忆你写题时的注意力分配，然后对症下药。\n\n比如你发现在思考题目上注意力分配过高，那么明显说明你对这类题型不够熟悉，不能做到思考自动化、不能做到几乎不消耗注意力地完成对题目来龙去脉的思考。这样的话，即使你会做这类题，以后仍然有不小犯低级错误的可能。那么你就应该把这类题的流程再多书写几遍，一边写一边想，直到觉得越来越得心应手、越来越不需要动太多脑子。\n\n再比如，你发现你对题干的注意力分配不够，导致把选择题中错误的选项看成正确的了，那么你以后养成一个习惯：把每道题干对应的部分圈出来，强行分配注意力，以后就不会犯类似的错误了。\n\n### 3. 考试稳定性\n\n除了对低级错误的避免外，还有一个高分段学生必须掌握的能力：**增加考试稳定性的能力**。\n\n先说反例。什么是稳不稳定？情绪差导致考试状态差；前几题计算慢了导致心态变急，越急越容易出错；考试的时候周围同学作弊、说话，影响自己的注意力；考试中有一题卡住，而且平时这一题不会卡，突然就慌了；文综理综考试中，某个科目的压轴题太难，但已经花了很多时间不舍得放弃，却又担心做不完卷子。\n\n除了上面这些情况，还有至少几十个其他类似情况，每种情况都可能影响学生的考试，甚至高考。因为我就见过学生，觉得高考考场头顶的电风扇太响，导致自己心烦意乱，难以继续考试。\n\n避免这些情况的发生，就只有一个办法：让你变成考试的机器，熟练掌握各种应试技巧，并在任何情况下做出不带情绪的最优解。\n\n对于高分段学生，我这边强调的重点不同：我希望大家从一种有意识的对各种技巧刻意为之，变成一种几乎无意识的习惯。一拿到卷子就进入状态，期间不会被任何事情搞心态，不会因为任何难题而影响自己，时时刻刻做出最佳选择。\n\n而做到这一点需要的是海量的整卷训练，一次又一次考试或自测来麻痹自己的神经，让你根本不会再焦虑、不会再痛苦、不会再发生情绪波动。\n\n经过海量的训练后，你到底会变成什么样子呢？举一个特别形象的例子：即使你平时数学考 145 分、是全校第一名，但有一次数学难度过于变态，你只考了 90 分，那你仍然是全校第一名，也完全考出了自己的水平。你在考场上的表现是：井然有序地进行着高效的做题节奏，不会的题该跳过就跳过，丝毫不会因为\"我平时考 145，怎么可能这些选择题第五题我就不会了\"这种心态而继续死磕；也不会因为自己不会第五题而开始焦虑。整个做题过程行云流水，没有一丝焦虑和内耗，甚至说你根本没有时间来紧张和焦虑，而是一直忙着手上的工作。一场考试下来，该拿的分数你都拿到了，没拿的分数也是你理性抉择之后放弃的，你已然发挥出了自己最好的水平。那么这个 90 分的冠军当然是实至名归。\n\n2020 年的高考数学就是因为难度过于反常，导致很多平时基础很好的学生明明可以发挥得更好，但就是因为心态崩溃，考出了特别特别低的成绩，实在可惜。\n\n以上就是本部分的全部内容，学习规划部分到此结束。"}],"lines":[{"s":"语文","full":150,"low":90,"mid_high":115,"high":115},{"s":"数学","full":150,"low":95,"mid_high":125,"high":125},{"s":"英语","full":150,"low":95,"mid_high":125,"high":125},{"s":"物理","full":100,"low":60,"mid_high":90,"high":85},{"s":"化学","full":100,"low":60,"mid_high":85,"high":85},{"s":"生物","full":100,"low":60,"mid_high":75,"high":80},{"s":"历史","full":100,"low":60,"mid_high":80,"high":80},{"s":"政治","full":100,"low":60,"mid_high":80,"high":80},{"s":"地理","full":100,"low":60,"mid_high":80,"high":80}],"total":{"low":470,"high":570}};
 
 </script>
 <script>boot();
