@@ -498,6 +498,7 @@ input,textarea{font-size:16px}
       <button class="vseg" data-v="map">导图</button>
     </div>
     <button class="btn ghost" id="btnSubjAll" style="width:100%;margin:0 0 10px">各科学习方法（语数英理化生史政地 · 全文）</button>
+    <div id="dataState" class="note" style="display:none;margin:0 0 10px;line-height:1.7"></div>
     <div id="kbChips" class="chips"></div>
     <div id="kbChips2" class="chips" style="display:none"></div>
     <div class="kbbody" id="kbBodyWrap">
@@ -1079,7 +1080,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.47';
+const APP_VER='1.3.48';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -2996,7 +2997,9 @@ function kbMapHTML(pool){
       });
     });
   });
-  return html || '<p class="note">这一类还没有内容</p>';
+  if(!html) return '<p class="note">'+((typeof window.__KBTEXT__==='undefined'||!window.__KBTEXT__.length)
+    ? '资料还在下载，下完这一页自动出现（也可以点上面的「重新下载」）'
+    : '这一类还没有内容')+'</p>';
 }
 
 function kbPane(name){
@@ -3061,6 +3064,8 @@ $('#subjChips').addEventListener('click',function(e){
 });
 $('#btnKB').onclick=()=>{
   closeSheets();
+  try{ loadKB(); }catch(e){}
+  try{ if(window.__paintDataState) window.__paintDataState(); }catch(e){}
   kbCat='全部'; kbSub='全部'; kbView='list';
   document.querySelectorAll('#kbViewSeg .vseg').forEach(x=>x.classList.toggle('on',x.dataset.v==='list'));
   kbRender();
@@ -3272,21 +3277,49 @@ document.querySelectorAll('.sheet').forEach(function(sh){
 (function(){
   try{ if(location.protocol==='https:'||location.protocol==='http:'){ navigator.serviceWorker.register('./sw.js').catch(function(){}); } }catch(e){}
   try{ boot(); }catch(e){}
-  var files=['kbtext.js','kbsolve.js','faqdata.js','faqauto.js','faqmore.js','faqfix.js','cards.js','findsrc.js','kb_checklist.js','plan_detail.js','kbdata.js','subj.js','band.js','misdata.js'];
-  files.forEach(function(f){
+  var CORE=['kbtext.js','kbsolve.js','faqdata.js','faqauto.js','faqmore.js','faqfix.js',
+            'cards.js','findsrc.js','kb_checklist.js','plan_detail.js','subj.js','band.js','misdata.js'];
+  var IDXF='kbdata.js';   // 检索索引 5.7MB：最后再拉，别抢首屏带宽
+  var ST={total:CORE.length+1,loaded:0,failed:[]};
+  window.__DATASTATE=ST;
+  function paintState(){
+    var box=document.getElementById('dataState'); if(!box) return;
+    var ok=(typeof window.__KBTEXT__!=='undefined'&&window.__KBTEXT__&&window.__KBTEXT__.length);
+    if(ok){ box.style.display='none'; return; }
+    box.style.display='';
+    if(ST.failed.length){
+      box.innerHTML='有 '+ST.failed.length+' 份资料没下载成功（网络慢或中断）。'+
+        '<button class="btn ghost" id="retryData" style="margin-left:8px;padding:4px 10px;font-size:12px">重新下载</button>';
+      var b=document.getElementById('retryData');
+      if(b) b.onclick=function(){ ST.failed=[]; ST.loaded=0; paintState(); CORE.forEach(function(f){ load(f,0); }); };
+    }else{
+      box.textContent='资料正在下载 '+ST.loaded+'/'+ST.total+'，下完自动出现（这一份约 450KB，慢的话一分多钟）';
+    }
+  }
+  window.__paintDataState=paintState;
+  function load(f,tryN){
     var el=document.createElement('script');
-    el.src=f;
+    el.src=f; el.async=true;
     el.onload=function(){
+      ST.loaded++;
       try{ if(window.__KBTEXT__) loadKB(); }catch(e){}
       try{ kbFlushPending(); }catch(e){}
+      try{ paintState(); }catch(e){}
+    };
+    el.onerror=function(){
+      if(tryN<2){ setTimeout(function(){ load(f+'?r='+(tryN+1), tryN+1); }, 900); }
+      else { if(ST.failed.indexOf(f)<0) ST.failed.push(f); try{ paintState(); }catch(e){} }
     };
     document.head.appendChild(el);
-  });
+  }
+  CORE.forEach(function(f){ load(f,0); });
+  setTimeout(function(){ if(!window.__IDX__) load(IDXF,0); }, 3500);
+  paintState();
   // 资料没到就轮询补齐（弱网时脚本可能慢）
   var tries=0;
   var iv=setInterval(function(){
-    if(window.__KBTEXT__){ clearInterval(iv); try{ loadKB(); }catch(e){} return; }
-    if(++tries>25) clearInterval(iv);
+    if(window.__KBTEXT__){ clearInterval(iv); try{ loadKB(); }catch(e){} try{ paintState(); }catch(e){} return; }
+    if(++tries>60){ clearInterval(iv); try{ paintState(); }catch(e){} }
   },800);
 })();
 
