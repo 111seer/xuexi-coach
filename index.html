@@ -184,6 +184,21 @@ input:focus,select:focus{border-color:var(--accent)}
   color:var(--fg);font-size:14px;font-weight:600}
 .ago:active{border-color:var(--accent);color:var(--accent)}
 .afoot{font-size:11.5px;color:var(--dim);margin-top:10px;line-height:1.65}
+.hisrow{display:flex;gap:8px;margin-top:8px}
+.hisbtn{flex:1;display:flex;align-items:center;justify-content:space-between;
+  background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--fg);
+  border-radius:12px;padding:11px 13px;font:inherit;font-size:13.5px}
+.hisbtn em{font-style:normal;font-size:12px;color:var(--accent);background:rgba(127,168,217,.12);
+  border-radius:999px;padding:1px 8px}
+.hitem{background:rgba(255,255,255,.026);border:1px solid rgba(255,255,255,.05);
+  border-left:2px solid var(--accent);border-radius:12px;padding:12px 14px;margin-bottom:9px}
+.hitem .ht{font-size:11px;color:var(--dim);display:flex;justify-content:space-between;margin-bottom:5px}
+.hitem .hq{font-size:13.5px;color:var(--fg);line-height:1.6;margin-bottom:6px}
+.hitem .ha{font-size:12.5px;color:var(--mid);line-height:1.75;max-height:4.6em;overflow:hidden}
+.hitem .hm{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.hchip{font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(127,168,217,.13);color:#a9c8ea}
+.hchip.warn{background:rgba(224,166,90,.15);color:#e6b978}
+.hact{background:none;border:0;color:var(--accent);font:inherit;font-size:12px;padding:0;margin-top:8px}
 .diagsum{margin-top:8px;font-size:12.5px;line-height:1.75;color:var(--mid);
   background:rgba(201,174,121,.06);border-left:2px solid rgba(201,174,121,.5);
   border-radius:8px;padding:10px 12px}
@@ -404,6 +419,10 @@ input,textarea{font-size:16px}
     <h3 style="margin-top:24px">学习诊断 <span style="color:#8b95a7;font-weight:400;font-size:12px">按规划篇的判据给你出结论</span></h3>
     <div id="diagSummary" class="diagsum">还没做诊断。做一次，按分段给判断。</div>
     <button class="btn ghost" id="openDiag" style="margin-top:12px">开始诊断问卷 →</button>
+    <div class="hisrow">
+      <button class="hisbtn" id="openHistD"><span>诊断记录</span><em id="histDCount">0</em></button>
+      <button class="hisbtn" id="openHistC"><span>问答记录</span><em id="histCCount">0</em></button>
+    </div>
 
     <h3 style="margin-top:24px">版本</h3>
     <div class="verrow">
@@ -501,6 +520,16 @@ input,textarea{font-size:16px}
     <div class="faqhead"><h3>诊断结论</h3></div>
     <div class="kbbody"><div id="reportBody" class="kbpane show" style="padding-right:4px"></div></div>
     <button class="btn ghost" id="closeReport" style="margin-top:10px">知道了</button>
+  </div>
+</div>
+
+<!-- 历史记录 -->
+<div class="sheet" id="sheetHist">
+  <div class="card kbcard">
+    <div class="faqhead"><h3 id="histTitle">历史记录</h3>
+      <button class="mini" id="histClear">清空</button></div>
+    <div class="kbbody"><div id="histBody" class="kbpane show" style="padding-right:4px"></div></div>
+    <button class="btn ghost" id="closeHist" style="margin-top:10px">关闭</button>
   </div>
 </div>
 
@@ -929,7 +958,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.27';
+const APP_VER='1.3.28';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1408,6 +1437,7 @@ async function go(){
   const emo=window.__EMO__||{level:0};
   if(emo.level===3) acc+=CRISIS_FOOT;
   msgs.push({role:'assistant',content:acc});
+  try{ histPush(HIST_C,{t:Date.now(),q:String(text||'').slice(0,300),a:acc}); histCounts(); }catch(e){}
   busy=false;send.disabled=false;window.__busyAt=0;
   render();
 }
@@ -1572,8 +1602,6 @@ const DIAG = [
   o:[['经常比，比完更焦虑',0],['偶尔',1],['基本不比',2]]},
  {sec:'心态', id:'effort', q:'你觉得现在的问题主要是', dim:'mind',
   o:[['不够努力',0],['方法不对',1],['不知道从哪下手',0]]},
- {sec:'心态', id:'effort', q:'你觉得现在的问题主要是', dim:'mind',
-  o:[['不够努力',0],['方法不对',1],['不知道从哪下手',0]]},
  {sec:'执行', id:'plan', q:'你有没有一张写下来的周计划', dim:'exec',
   o:[['没有，想到哪学到哪',0],['想过但没写下来',1],['写下来了，也在执行',2]]},
  {sec:'执行', id:'finish', q:'计划里的任务，你一般能完成几成', dim:'exec',
@@ -1624,6 +1652,31 @@ const DIAG = [
   o:[['从不回看',0],['偶尔看一眼',1],['每周固定复盘',2]]},
  {sec:'方法', id:'note', q:'听课笔记：你记完整笔记还是只记自己不会的', dim:'method',
   o:[['什么都抄，抄完没再看',0],['记重点',1],['只记不会的，课后补',2]]},
+ // —— 补充：更细的可核对事实 ——
+ {sec:'现状', id:'rank', q:'最近一次大考，你在班里大概什么位置', dim:null,
+  o:[['后三分之一',0],['中间',1],['前十',2],['前三',3]]},
+ {sec:'现状', id:'subject_num', q:'你现在能稳定及格的有几科', dim:null,
+  o:[['1 科或没有',0],['2–3 科',1],['4–5 科',2],['6 科全及格',3]]},
+ {sec:'执行', id:'timer', q:'刷题时会给自己计时吗', dim:'exec',
+  o:[['不记时间',0],['偶尔看表',1],['每套/每题都限时',2]]},
+ {sec:'执行', id:'same_time', q:'同一段时间里，你会不会同时开好几科', dim:'exec',
+  o:[['经常换来换去',0],['一晚上两科',1],['一次只做一科',2]]},
+ {sec:'方法', id:'wrong_book', q:'有没有一个真的在用的错题本', dim:'method',
+  o:[['没有',0],['有，但基本没翻',1],['有，每周都会过',2]]},
+ {sec:'方法', id:'explain_self', q:'合上书，你能把一节课用自己的话讲出来吗', dim:'method',
+  o:[['讲不出来',0],['能讲一半',1],['能完整讲',2]]},
+ {sec:'方法', id:'listen_record', q:'上课你会不会记“没听懂”的地方', dim:'method',
+  o:[['不记，听完就算了',0],['偶尔标一下',1],['固定记下来课后补',2]]},
+ {sec:'习惯', id:'wake', q:'早上起床后到开始学习，中间要多久', dim:'habit',
+  o:[['一小时以上',0],['半小时左右',1],['十来分钟',2]]},
+ {sec:'习惯', id:'night', q:'晚上学习时，你几点开始犯困', dim:'habit',
+  o:[['十点前就困',0],['十一点左右',1],['十二点后还清醒',2]]},
+ {sec:'心态', id:'talk', q:'心里堵的时候你有地方说吗', dim:'mind',
+  o:[['没有，全自己扛',0],['偶尔找人说说',1],['有人可以随时聊',2]]},
+ {sec:'心态', id:'reward', q:'完成一天的任务后，你会不会给自己一点奖励', dim:'mind',
+  o:[['从不',0],['偶尔',1],['固定会',2]]},
+ {sec:'规划', id:'exam_plan', q:'你知道离考试还剩多少天吗', dim:'exec',
+  o:[['不知道',0],['大概知道',1],['清楚，而且按天在算',2]]},
 ];
 
 let diagAns = {};
@@ -1853,7 +1906,7 @@ function reportHTML(){
   };
   let h='<div class="rsect">X、你的定位</div>';
   h+='<div class="ritem"><p>总分档：<b>'+(r.stage||'未判断')+'</b>　弱科：<b>'+weak+'</b>　目标差距：<b>'+
-     ['30 分内','50–100 分','100–200 分','200 分以上'][a.target==null?0:a.target]+'</b></p>'+
+     ((a.target&&typeof a.target==='object')?(a.target.k||'未填'):'未填')+'</b></p>'+
      '<p>这套规划的标准：<b>'+
      (r.stage==='低分段'?'低分段只做打基础，不刷题、不查漏补缺；语英可暂缓。'
       :r.stage==='中分段'?'中分段做两件事：查漏补缺 + 中档题专项，不碰压轴。'
@@ -1930,6 +1983,61 @@ function reportHTML(){
   return h;
 }
 
+
+/* ================= 历史记录：诊断 / 问答 ================= */
+const HIST_D='xww_diag_hist', HIST_C='xww_chat_hist';
+function histGet(key){ try{ const a=JSON.parse(localStorage.getItem(key)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function histSet(key,arr){ try{ localStorage.setItem(key, JSON.stringify(arr.slice(0,120))); }catch(e){} }
+function histPush(key,item){ const a=histGet(key); a.unshift(item); histSet(key,a); }
+function histCounts(){
+  const d=histGet(HIST_D).length, c=histGet(HIST_C).length;
+  const e1=$('#histDCount'), e2=$('#histCCount');
+  if(e1) e1.textContent=d; if(e2) e2.textContent=c;
+}
+function fmtTime(ts){
+  const d=new Date(ts), n=new Date();
+  const pad=function(x){return x<10?'0'+x:x};
+  const hm=pad(d.getHours())+':'+pad(d.getMinutes());
+  if(d.toDateString()===n.toDateString()) return '今天 '+hm;
+  const y=new Date(n.getTime()-86400000).toDateString();
+  if(d.toDateString()===y) return '昨天 '+hm;
+  return (d.getMonth()+1)+'月'+d.getDate()+'日 '+hm;
+}
+function renderHist(kind){
+  const box=$('#histBody'); if(!box) return;
+  const arr=histGet(kind==='d'?HIST_D:HIST_C);
+  $('#histTitle').textContent = kind==='d' ? '诊断记录' : '问答记录';
+  if(!arr.length){
+    box.innerHTML='<p class="note" style="padding:18px 4px;line-height:1.9">'+
+      (kind==='d'?'还没做过诊断。做一次，结果会自动留在这里。':'还没有问过问题。')+'</p>';
+    return;
+  }
+  box.innerHTML=arr.map(function(it,i){
+    if(kind==='d'){
+      const sc=it.score||{};
+      return '<div class="hitem"><div class="ht"><span>'+fmtTime(it.t)+'</span><span>'+(it.grade||'')+'</span></div>'+
+        '<div class="hq">'+(it.stage||'未判断')+'　弱科 '+(it.weak||'—')+'</div>'+
+        '<div class="ha">执行 '+(sc.exec==null?'—':sc.exec)+' · 方法 '+(sc.method==null?'—':sc.method)+
+        ' · 习惯 '+(sc.habit==null?'—':sc.habit)+' · 心态 '+(sc.mind==null?'—':sc.mind)+
+        ((it.issues&&it.issues.length)?'<br>未达标 '+(it.issues.length)+' 项：'+it.issues.slice(0,3).join('、'):'')+'</div>'+
+        '<div class="hm">'+(it.stage?'<span class="hchip">'+it.stage+'</span>':'')+
+        '<span class="hchip warn">'+(it.issues?it.issues.length:0)+' 项待改</span></div>'+
+        '<button class="hact" data-hist-d="'+i+'">看这一份的结论 →</button></div>';
+    }
+    const a=String(it.a||'');
+    return '<div class="hitem"><div class="ht"><span>'+fmtTime(it.t)+'</span></div>'+
+      '<div class="hq">'+esc(String(it.q||'').slice(0,60))+'</div>'+
+      '<div class="ha">'+esc(a.slice(0,150))+(a.length>150?'…':'')+'</div>'+
+      '<div class="hm"><span class="hchip">'+a.length+' 字</span></div>'+
+      '<button class="hact" data-hist-c="'+i+'">展开 / 再问一次 →</button></div>';
+  }).join('');
+}
+function openHist(kind){
+  closeSheets(); renderHist(kind); histCounts();
+  $('#sheetHist').classList.add('on');
+  const c=$('#sheetHist .card'); if(c) c.scrollTop=0;
+}
+
 function saveDiag(){
   const r=diagFindings(), a=diagAns, p=profile();
   p.grade=['高一','高二','高三','复读'][a.grade||0]||'';
@@ -1939,6 +2047,13 @@ function saveDiag(){
   p.diagAt=Date.now();
   p.diagIssues=r.items.map(function(x){return x.t;});
   setProfile(p);
+  try{
+    histPush(HIST_D,{t:Date.now(),grade:p.grade,stage:r.stage||'',weak:p.weak||'',
+      score:r.score,issues:p.diagIssues.slice(0,20),
+      html:(($('#reportBody')||{}).innerHTML||'')});
+    try{ localStorage.removeItem('xww_diag_draft'); }catch(e){}
+    histCounts();
+  }catch(e){}
   const box=$('#diagSummary');
   if(box){
     box.innerHTML='<b>'+(r.stage||'未判断')+'</b>　弱科：'+(p.weak||'—')+
@@ -1966,13 +2081,33 @@ function renderChecklist(){
   return html;
 }
 
-const DIAG_SHOW=DIAG.filter(function(d){return ['现状','习惯','心态'].indexOf(d.sec)>=0;});
+const DIAG_SEC_ORDER=['现状','执行','方法','习惯','心态','规划'];
+const DIAG_SHOW=DIAG.slice().sort(function(a,b){
+  const ia=DIAG_SEC_ORDER.indexOf(a.sec), ib=DIAG_SEC_ORDER.indexOf(b.sec);
+  return (ia<0?9:ia)-(ib<0?9:ib);
+});
+function updateDiagProgress(){
+  const answered=DIAG_SHOW.filter(function(d){
+    const v=diagAns[d.id];
+    if(d.multi) return !!(v&&v.list&&v.list.length);
+    return !!(v&&v.k!=null);
+  }).length;
+  const done=Object.keys(chkAns).length;
+  const st=$('#diagStep');
+  if(st) st.textContent=answered+'/'+DIAG_SHOW.length+' 题 · 规划清单 '+done+'/'+CHK_().length;
+}
+
 function renderDiag(){
   const box=$('#diagBody'); if(!box) return;
   let lastSec=null;
   box.innerHTML=DIAG_SHOW.map(function(d,i){
     let head='';
-    if(d.sec!==lastSec){ head='<div class="rsect">'+d.sec+'</div>'; lastSec=d.sec; }
+    if(d.sec!==lastSec){
+      const secQs=DIAG_SHOW.filter(function(x){return x.sec===d.sec;});
+      const secDone=secQs.filter(function(x){const v=diagAns[x.id];return x.multi?(v&&v.list&&v.list.length):(v&&v.k!=null);}).length;
+      head='<div class="rsect">'+d.sec+' <span style="float:right;font-weight:400;color:var(--dim)">'+secDone+'/'+secQs.length+'</span></div>';
+      lastSec=d.sec;
+    }
     const cur=diagAns[d.id];
     const opts=d.o.map(function(o,i){
       const on=d.multi?((cur&&cur.list)||[]).indexOf(o[0])>=0
@@ -1994,7 +2129,11 @@ function renderDiag(){
 }
 
 
-$('#openDiag').onclick=function(){diagAns={};chkAns={};renderDiag();closeSheets();
+$('#openDiag').onclick=function(){
+  try{ const dft=JSON.parse(localStorage.getItem('xww_diag_draft')||'null');
+       diagAns = (dft && typeof dft==='object') ? dft : {}; }catch(e){ diagAns={}; }
+  if(!Object.keys(diagAns).length){ chkAns={}; }
+  renderDiag();closeSheets();
   $('#sheetDiag').classList.add('on');const c=$('#sheetDiag .card');if(c)c.scrollTop=0;};
 $('#closeDiag').onclick=function(){$('#sheetDiag').classList.remove('on');};
 $('#diagBody').addEventListener('click',function(e){
@@ -2009,7 +2148,16 @@ $('#diagBody').addEventListener('click',function(e){
   }else{
     diagAns[id]={k:b.dataset.k, v:+b.dataset.v};
   }
-  renderDiag();
+  // 只更新同一题的按钮，不重绘整页（65 题重绘会把滚动条弹回顶部）
+  const group=document.querySelectorAll('#diagBody .opt[data-q="'+id+'"]');
+  const cur=diagAns[id];
+  group.forEach(function(x){
+    const on = x.dataset.multi ? ((cur&&cur.list)||[]).indexOf(x.dataset.k)>=0
+                               : (cur&&cur.k===x.dataset.k);
+    x.classList.toggle('on', !!on);
+  });
+  updateDiagProgress();
+  try{ localStorage.setItem('xww_diag_draft', JSON.stringify(diagAns)); }catch(e){}
 });
 $('#diagBody').addEventListener('click',function(e){
   const b=e.target.closest('.ckb'); if(!b) return;
@@ -2031,6 +2179,32 @@ $('#diagSubmit').onclick=function(){
   const pane=$('#sheetReport .kbpane'); if(pane) pane.scrollTop=0;
 };
 $('#closeReport').onclick=function(){$('#sheetReport').classList.remove('on');};
+$('#openHistD').onclick=function(){ openHist('d'); };
+$('#openHistC').onclick=function(){ openHist('c'); };
+$('#closeHist').onclick=function(){ $('#sheetHist').classList.remove('on'); };
+$('#histClear').onclick=function(){
+  const kind=($('#histTitle').textContent.indexOf('诊断')>=0)?'d':'c';
+  try{ localStorage.removeItem(kind==='d'?HIST_D:HIST_C); }catch(e){}
+  histCounts(); renderHist(kind);
+};
+document.addEventListener('click',function(e){
+  const d=e.target.closest('[data-hist-d]');
+  if(d){
+    const it=histGet(HIST_D)[+d.dataset.histD]; if(!it) return;
+    $('#reportBody').innerHTML=it.html||'<p class="note">这一份没有存档</p>';
+    closeSheets(); $('#sheetReport').classList.add('on');
+    const pane=$('#sheetReport .kbpane'); if(pane) pane.scrollTop=0;
+    return;
+  }
+  const c=e.target.closest('[data-hist-c]');
+  if(c){
+    const it=histGet(HIST_C)[+c.dataset.histC]; if(!it) return;
+    $('#reportBody').innerHTML='<div class="hq" style="color:var(--fg);margin-bottom:12px">'+esc(it.q)+'</div>'+
+      '<div style="line-height:1.95;font-size:13.5px;color:var(--mid)">'+md(it.a||'')+'</div>';
+    closeSheets(); $('#sheetReport').classList.add('on');
+    return;
+  }
+});
 $('#reportBody').addEventListener('click',function(e){
   const b=e.target.closest('[data-open]'); if(!b) return;
   const id=b.dataset.open;
@@ -2379,6 +2553,7 @@ setTimeout(function(){
   }catch(e){}
 },250);
 try{ fillCfg(); }catch(e){}
+try{ histCounts(); }catch(e){}
 try{ loadKB(); }catch(e){}
 try{ checkVersion(); }catch(e){}
 }
