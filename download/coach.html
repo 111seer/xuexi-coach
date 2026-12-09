@@ -498,6 +498,7 @@ input,textarea{font-size:16px}
       <button class="vseg" data-v="map">导图</button>
     </div>
     <button class="btn ghost" id="btnSubjAll" style="width:100%;margin:0 0 10px">各科学习方法（语数英理化生史政地 · 全文）</button>
+    <div id="dataState" class="note" style="display:none;margin:0 0 10px;line-height:1.7"></div>
     <div id="kbChips" class="chips"></div>
     <div id="kbChips2" class="chips" style="display:none"></div>
     <div class="kbbody" id="kbBodyWrap">
@@ -1081,7 +1082,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.47';
+const APP_VER='1.3.48';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -2998,7 +2999,9 @@ function kbMapHTML(pool){
       });
     });
   });
-  return html || '<p class="note">这一类还没有内容</p>';
+  if(!html) return '<p class="note">'+((typeof window.__KBTEXT__==='undefined'||!window.__KBTEXT__.length)
+    ? '资料还在下载，下完这一页自动出现（也可以点上面的「重新下载」）'
+    : '这一类还没有内容')+'</p>';
 }
 
 function kbPane(name){
@@ -3063,6 +3066,8 @@ $('#subjChips').addEventListener('click',function(e){
 });
 $('#btnKB').onclick=()=>{
   closeSheets();
+  try{ loadKB(); }catch(e){}
+  try{ if(window.__paintDataState) window.__paintDataState(); }catch(e){}
   kbCat='全部'; kbSub='全部'; kbView='list';
   document.querySelectorAll('#kbViewSeg .vseg').forEach(x=>x.classList.toggle('on',x.dataset.v==='list'));
   kbRender();
