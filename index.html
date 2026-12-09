@@ -971,6 +971,23 @@ function profileText(p){
 }
 const LOW_LINE={语文:90,数学:95,英语:95,物理:60,化学:60,生物:60,历史:60,政治:60,地理:60};
 
+/* 他自己勾出来的误区：原文条目 + 依据，回答必须照这个说 */
+function misPrompt(){
+  try{
+    const fail=misFailed(), part=misPartial();
+    if(!fail.length&&!part.length) return '';
+    let t='\n\n【他自己勾出来的误区（原文条目，后附原文依据）】\n';
+    if(fail.length){
+      t+='没做到（'+fail.length+' 条）：\n'+fail.slice(0,30).map(function(it){return '- '+it.s+' ｜'+it.r;}).join('\n')+'\n';
+    }
+    if(part.length){
+      t+='只做到一部分（'+part.length+' 条）：\n'+part.slice(0,20).map(function(it){return '- '+it.s;}).join('\n')+'\n';
+    }
+    t+='【硬约束】回答先对上他勾出来的这些条目：引用上面的依据原文，不许改写成自己的说法，不许删掉依据，'+
+       '再说清这一条在他身上具体是什么表现、当天怎么改、改到什么程度算到位。';
+    return t;
+  }catch(e){ return ''; }
+}
 /* 回答必须落在这套原文上：把学生该读的分段原文整段塞进系统提示 */
 function bandPrompt(){
   try{
@@ -1022,7 +1039,7 @@ function buildMessages(){
   const cardSec=cb? ('\n\n【我的判断卡（先照这个想，别照着复述）】\n'+cb+
     '\n用法：先拿卡片里的症状对上他的情况做定性，再用根因解释，再给主方案，最后给检验标准；\n'+
     '取舍那一栏必须在回答里体现一句（为什么选这条、不选那条）。卡片是你的判断，下面的资料只是补细节和数字。') : '';
-  const sys=SYSTEM_T+'\n\n【这个学生的情况】\n'+profileText(pf)+stageTip+emoBlock(emo.level, emo.tags)+cardSec+
+  const sys=SYSTEM_T+'\n\n【这个学生的情况】\n'+profileText(pf)+stageTip+misPrompt()+emoBlock(emo.level, emo.tags)+cardSec+
       (ctxCore?'\n\n【你最核心的判断，优先按这个来】\n'+ctxCore:'')+
       (ctxRest?'\n\n【其他相关经验】\n'+ctxRest:'');
   const hist=msgs.slice(-8).map(m=>({role:m.role,content:m.content}));
@@ -1062,7 +1079,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.45';
+const APP_VER='1.3.46';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1384,7 +1401,7 @@ function buildMessages(q, picks){
   const cardSec=cb? ('\n\n【我的判断卡（先照这个想，别照着复述）】\n'+cb+
     '\n用法：先拿卡片里的症状对上他的情况做定性，再用根因解释，再给主方案，最后给检验标准；\n'+
     '取舍那一栏必须在回答里体现一句（为什么选这条、不选那条）。卡片是你的判断，下面的资料只是补细节和数字。') : '';
-  const sys=SYSTEM_T+'\n\n【这个学生的情况】\n'+profileText(pf)+stageTip+emoBlock(emo.level, emo.tags)+cardSec+
+  const sys=SYSTEM_T+'\n\n【这个学生的情况】\n'+profileText(pf)+stageTip+misPrompt()+emoBlock(emo.level, emo.tags)+cardSec+
     (ctx?'\n\n'+ctx:'')+
     '\n\n【回答纪律】\n1. 只依据上面的资料回答，不要自己补充资料里没有的做法。\n'+
     '2. 每条具体做法后面用括号标出依据，例如（资料2）；同一个说法来自多处就标（资料1、3）。\n'+
@@ -2370,6 +2387,35 @@ function reportHTML(){
     });
   }
 
+  // 误区清单：勾了没做到的，照原文列出来
+  {
+    const misDoneN=Object.keys(misAns).length;
+    const failG=misByGroup(function(it){return misAns[it.id]===0;});
+    const partG=misByGroup(function(it){return misAns[it.id]===1;});
+    const failN=misFailed().length, partN=misPartial().length;
+    h+='<div class="rsect">X、误区清单：你勾了没做到的（共 '+misTotal()+' 条，依据全是原文）</div>';
+    if(!misDoneN){
+      h+='<div class="ritem"><p>误区清单还没勾。回问卷往下拉，59 条第一人称陈述，勾完这里会按大类把你中招的条目和原文依据一条条列出来。</p></div>';
+    }else if(!failN&&!partN){
+      h+='<div class="ritem"><p>'+misDoneN+' 条你都勾了做到。这部分的误区基本避开了，接下来重点看上面的规划和执行。</p></div>';
+    }else{
+      h+='<div class="ritem"><p>'+misDoneN+' 条里，没做到 <b>'+failN+'</b> 条，只做到一部分 <b>'+partN+'</b> 条。按大类分开列，一次只改一条。</p></div>';
+      failG.forEach(function(grp){
+        h+='<div class="ritem"><h4>'+esc(grp.sb)+'<span style="font-weight:400;color:var(--dim);font-size:12px"> · '+esc(grp.g)+'</span></h4>'+
+           grp.items.map(function(it){
+             return '<p>· '+esc(it.s)+'</p><p class="msrc" style="color:var(--dim);font-size:12px">'+esc(it.r)+'</p>';
+           }).join('')+'</div>';
+      });
+      if(partN){
+        h+='<div class="ritem"><h4>只做到一部分的（'+partN+' 条）</h4>'+
+           partG.map(function(grp){
+             return '<p style="color:var(--dim);font-size:12px;margin-top:6px">'+esc(grp.sb)+'</p>'+
+               grp.items.map(function(it){return '<p>· '+esc(it.s)+'</p>';}).join('');
+           }).join('')+'</div>';
+      }
+    }
+  }
+
   const METHOD={
     '低分段':['打基础：课本两遍，第二遍逐节复述','语文英语暂停，时间给数学和弱科','判断题：先不做，课本过完再说'],
     '中分段':['查漏补缺：知识清单逐条核对，列漏洞表','专项训练：同题型至少 3 道，写完归纳共性','中档题吃透：听懂后自己讲一遍，讲不出的地方回去补','测速：每周一套计时整卷 + 录像看时间分布'],
@@ -2508,6 +2554,60 @@ function renderChecklist(){
   return html;
 }
 
+/* ================= 误区清单（《学习诊断清单·误区篇》原文 59 条） ================= */
+let misAns={};
+const MIS_KEY='xww_mis_ans';
+try{ misAns=JSON.parse(localStorage.getItem(MIS_KEY)||'{}')||{}; }catch(e){ misAns={}; }
+function misData(){ return (typeof window.__MIS__!=='undefined')?window.__MIS__:null; }
+function misItems(){
+  const d=misData(); if(!d) return [];
+  const out=[];
+  (d.groups||[]).forEach(function(g){ (g.subs||[]).forEach(function(sb){ (sb.items||[]).forEach(function(it){ out.push(it); }); }); });
+  return out;
+}
+function misTotal(){ return misItems().length; }
+function misFailed(){ return misItems().filter(function(it){ return misAns[it.id]===0; }); }
+function misPartial(){ return misItems().filter(function(it){ return misAns[it.id]===1; }); }
+function saveMis(){ try{ localStorage.setItem(MIS_KEY, JSON.stringify(misAns)); }catch(e){} }
+function renderMisList(){
+  const d=misData();
+  if(!d||!d.groups||!d.groups.length) return '';
+  let n=0;
+  let h='<div class="rsect">误区清单：'+misTotal()+' 条，按原文逐条勾'+
+        '<span style="float:right;font-weight:400;color:var(--dim)">'+Object.keys(misAns).length+'/'+misTotal()+'</span></div>'+
+        '<div class="note" style="margin:-2px 0 10px;line-height:1.75">'+esc(d.intro||'每条为第一人称行为陈述。对照自己的实际状态，在做到／部分／没做到中勾选一项。「依据」为该条背后的原理与规则。')+'</div>';
+  d.groups.forEach(function(g){
+    h+='<div class="rsect" style="color:var(--fg);font-size:13px;margin-top:16px">'+esc(g.h)+'</div>';
+    (g.subs||[]).forEach(function(sb){
+      h+='<div class="cksec">'+esc(sb.h)+'</div>';
+      (sb.items||[]).forEach(function(it){
+        const v=misAns[it.id];
+        h+='<div class="ckitem"><div class="ckt">'+esc(it.s)+'</div>'+
+           '<div class="cks">'+esc(it.r)+'</div>'+
+           '<div class="ckbtns">'+[['做到',2],['部分',1],['没做到',0]].map(function(o){
+             return '<button class="ckb'+(v===o[1]?' on':'')+'" data-mi="'+esc(it.id)+'" data-cv="'+o[1]+'">'+o[0]+'</button>';
+           }).join('')+'</div></div>';
+      });
+    });
+  });
+  return h;
+}
+function misByGroup(pick){
+  const d=misData(); if(!d) return [];
+  const out=[];
+  (d.groups||[]).forEach(function(g){
+    (g.subs||[]).forEach(function(sb){
+      const items=(sb.items||[]).filter(pick||function(){return true;});
+      if(items.length) out.push({g:g.h, sb:sb.h, items:items});
+    });
+  });
+  return out;
+}
+function misProgressText(){
+  const done=Object.keys(misAns).length, tot=misTotal();
+  return '误区清单 '+done+'/'+tot;
+}
+
 const DIAG_SEC_ORDER=['现状','执行','方法','习惯','心态','规划'];
 const DIAG_SHOW=DIAG.slice().sort(function(a,b){
   const ia=DIAG_SEC_ORDER.indexOf(a.sec), ib=DIAG_SEC_ORDER.indexOf(b.sec);
@@ -2521,7 +2621,7 @@ function updateDiagProgress(){
   }).length;
   const done=Object.keys(chkAns).length;
   const st=$('#diagStep');
-  if(st) st.textContent=answered+'/'+DIAG_SHOW.length+' 题 · 规划清单 '+done+'/'+CHK_().length;
+  if(st) st.textContent=answered+'/'+DIAG_SHOW.length+' 题 · 规划清单 '+done+'/'+CHK_().length+' · '+misProgressText();
 }
 
 /* ================= 分段判断：严格按《分数分段与题目难度》 ================= */
@@ -2640,7 +2740,7 @@ function renderDiag(){
     if(d.multi) return !!(v&&v.list&&v.list.length);
     return !!(v&&v.k!=null);
   }).length;
-  box.innerHTML += renderChecklist();
+  box.innerHTML += renderChecklist() + renderMisList();
   const done=Object.keys(chkAns).length;
   const st=$('#diagStep'); if(st) st.textContent=answered+'/'+DIAG_SHOW.length+' 题 · 规划清单 '+done+'/'+CHK_().length;
 }
@@ -2692,13 +2792,18 @@ $('#diagBody').addEventListener('click',function(e){
 });
 $('#diagBody').addEventListener('click',function(e){
   const b=e.target.closest('.ckb'); if(!b) return;
-  chkAns[+b.dataset.ci]=+b.dataset.cv;
   const item=b.closest('.ckitem');
-  item.querySelectorAll('.ckb').forEach(function(x){x.classList.toggle('on',x===b);});
+  if(item) item.querySelectorAll('.ckb').forEach(function(x){x.classList.toggle('on',x===b);});
+  if(b.dataset.mi){
+    misAns[b.dataset.mi]=+b.dataset.cv;
+    saveMis();
+  }else{
+    chkAns[+b.dataset.ci]=+b.dataset.cv;
+  }
   const done=Object.keys(chkAns).length;
   const st=$('#diagStep'); if(st){
     const ans=DIAG_SHOW.filter(function(d){const v=diagAns[d.id];return d.multi?!!(v&&v.list&&v.list.length):!!(v&&v.k!=null);}).length;
-    st.textContent=ans+'/'+DIAG_SHOW.length+' 题 · 规划清单 '+done+'/'+CHK_().length;
+    st.textContent=ans+'/'+DIAG_SHOW.length+' 题 · 规划清单 '+done+'/'+CHK_().length+' · '+misProgressText();
   }
 });
 $('#diagSubmit').onclick=function(){
@@ -3164,7 +3269,7 @@ document.querySelectorAll('.sheet').forEach(function(sh){
 (function(){
   try{ if(location.protocol==='https:'||location.protocol==='http:'){ navigator.serviceWorker.register('./sw.js').catch(function(){}); } }catch(e){}
   try{ boot(); }catch(e){}
-  var files=['kbtext.js','kbsolve.js','faqdata.js','faqauto.js','faqmore.js','faqfix.js','cards.js','findsrc.js','kb_checklist.js','plan_detail.js','kbdata.js','subj.js','band.js'];
+  var files=['kbtext.js','kbsolve.js','faqdata.js','faqauto.js','faqmore.js','faqfix.js','cards.js','findsrc.js','kb_checklist.js','plan_detail.js','kbdata.js','subj.js','band.js','misdata.js'];
   files.forEach(function(f){
     var el=document.createElement('script');
     el.src=f;
