@@ -1,5 +1,5 @@
 /* 学习教练 PWA：壳缓存（网络优先更新），接口不缓存 */
-const CACHE = 'coach-v3';
+const CACHE = 'coach-v4';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './favicon.png'];
 
 self.addEventListener('install', e => {
