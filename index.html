@@ -199,6 +199,10 @@ input:focus,select:focus{border-color:var(--accent)}
 .hchip{font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(127,168,217,.13);color:#a9c8ea}
 .hchip.warn{background:rgba(224,166,90,.15);color:#e6b978}
 .hact{background:none;border:0;color:var(--accent);font:inherit;font-size:12px;padding:0;margin-top:8px}
+.msrc{margin:5px 0 0;font-size:12.5px;color:#c8d4e2;line-height:1.85}
+.evd{margin-top:8px;border-top:1px dashed rgba(255,255,255,.08);padding-top:6px}
+.evd summary{cursor:pointer;color:var(--accent);font-size:12px;list-style:none}
+.evd p{margin:6px 0 0;font-size:12.5px;color:var(--mid);line-height:1.8}
 .diagsum{margin-top:8px;font-size:12.5px;line-height:1.75;color:var(--mid);
   background:rgba(201,174,121,.06);border-left:2px solid rgba(201,174,121,.5);
   border-radius:8px;padding:10px 12px}
@@ -1894,6 +1898,28 @@ function diagFindings(){
   return {stage:stage, score:sc, items:F};
 }
 
+
+/* 每条未达标项：方法篇原文要点 + 规划篇原文（都来自语料，不自己编） */
+function srcFor(title){
+  const map=(window.__FINDSRC__||{})[title];
+  if(!map) return null;
+  return {art:map.art||'', m:(map.m||[]), p:map.p||''};
+}
+function planLineFor(title){
+  const PD=(typeof window.__PLANDETAIL__!=='undefined'?window.__PLANDETAIL__:null);
+  if(!PD) return '';
+  const pool=[];
+  Object.keys(PD.stage||{}).forEach(function(st){ (PD.stage[st].points||[]).forEach(function(p){ pool.push(p); }); });
+  Object.keys(PD.common||{}).forEach(function(k){ (PD.common[k]||[]).forEach(function(p){ pool.push(p); }); });
+  const ts=String(title||'').split(/[，。、“”\s]+/).filter(function(x){return x.length>=2;});
+  let best='', sc=0;
+  pool.forEach(function(p){
+    let n=0; ts.forEach(function(t){ if(p.indexOf(t)>=0) n+=t.length; });
+    if(n>sc){ sc=n; best=p; }
+  });
+  return best;
+}
+
 function reportHTML(){
   const r=diagFindings(), a=diagAns, sc=r.score;
   const weak=diagWeak()||'未选';
@@ -1948,10 +1974,17 @@ function reportHTML(){
     h+='<div class="ritem"><p>按你填的事实，几项硬标准都达到了。接下来重点是执行稳定性。</p></div>';
   }else{
     r.items.slice(0,10).forEach(function(x){
+      const src=srcFor(x.t), pl=(src&&src.p)||planLineFor(x.t);
       h+='<div class="ritem"><h4>'+x.t+'</h4>'+
-         '<p><b>标准：</b>'+x.std+'　<b>你的实际：</b>'+x.mine+'</p>'+
-         '<p><b>为什么：</b>'+x.why+'</p>'+
-         '<p><b>怎么改：</b>'+x.fix+'</p></div>';
+         '<p><b>你的实际：</b>'+x.mine+'　<b>标准：</b>'+x.std+'</p>';
+      if(pl) h+='<p><b>规划篇怎么说：</b>'+esc(pl)+'</p>';
+      if(src){
+        h+='<p><b>方法篇怎么做</b>'+(src.art?('（'+esc(src.art)+'）'):'')+'：</p>'+
+           (src.m.length?src.m.map(function(l){return '<p class="msrc">· '+esc(l)+'</p>';}).join(''):'');
+      }else{
+        h+='<p><b>怎么改：</b>'+x.fix+'</p>';
+      }
+      h+='</div>';
     });
   }
 
@@ -2582,7 +2615,7 @@ document.querySelectorAll('.sheet').forEach(function(sh){
 (function(){
   try{ if(location.protocol==='https:'||location.protocol==='http:'){ navigator.serviceWorker.register('./sw.js').catch(function(){}); } }catch(e){}
   try{ boot(); }catch(e){}
-  var files=['kbtext.js','faqdata.js','faqauto.js','cards.js','kb_checklist.js','plan_detail.js','kbdata.js'];
+  var files=['kbtext.js','faqdata.js','faqauto.js','cards.js','findsrc.js','kb_checklist.js','plan_detail.js','kbdata.js'];
   files.forEach(function(f){
     var el=document.createElement('script');
     el.src=f;
