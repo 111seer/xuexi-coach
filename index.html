@@ -1062,7 +1062,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.44';
+const APP_VER='1.3.45';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -2494,7 +2494,7 @@ let chkAns={};
 function CHK_(){ return (typeof window.__CHECK__!=='undefined'?window.__CHECK__:[]); }
 function renderChecklist(){
   if(!CHK_().length) return '';
-  let last=null,html='<div class="rsect">规划清单：按规划篇的 36 条逐条核对</div>';
+  let last=null,html='<div class="rsect">规划清单：36 条，逐条核对（依据都来自原文）</div>';
   CHK_().forEach(function(x,i){
     if(x.c!==last){ html+='<div class="cksec">'+x.c+'</div>'; last=x.c; }
     const v=chkAns[i];
