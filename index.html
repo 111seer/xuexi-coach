@@ -165,6 +165,26 @@ input:focus,select:focus{border-color:var(--accent)}
 .faqitem:last-child{border:0}
 .faqitem .q{font-size:14px;line-height:1.5}
 .faqitem .t{font-size:11px;color:var(--dim);margin-top:4px}
+.scgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 8px}
+.scgrid .sc{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--dim)}
+.scgrid .sc input{background:var(--panel2);border:1px solid rgba(255,255,255,.08);border-radius:9px;
+  color:#e9eef5;font-size:14px;padding:8px 9px;width:100%;outline:none}
+.scgrid .sc input:focus{border-color:rgba(201,169,97,.5)}
+.scgrid .sc.total{grid-column:span 3}
+#bandLive{font-size:12px;line-height:1.7;color:var(--mid);margin:0 0 12px}
+#bandLive b{color:#e8ddc6}
+#bandBody{font-size:15px;line-height:1.95;color:#c9d3df}
+#bandBody p{margin:0 0 12px}
+#bandBody .sh{font-size:15px;font-weight:700;color:#e8ddc6;margin:20px 0 8px}
+#bandBody .li{margin:0 0 8px;padding-left:12px;position:relative}
+#bandBody .li:before{content:'';position:absolute;left:0;top:11px;width:4px;height:4px;border-radius:50%;background:var(--gold);opacity:.7}
+#bandBody b{color:#eef2f7;font-weight:600}
+#bandBody table{width:100%;border-collapse:collapse;margin:0 0 12px;font-size:13px}
+#bandBody th,#bandBody td{border-bottom:1px solid rgba(255,255,255,.08);padding:7px 6px;text-align:left}
+#bandBody th{color:#e8ddc6;font-weight:600}
+#bandChips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+#bandChips .chip{font-size:12.5px;padding:6px 11px;border-radius:999px;background:var(--panel2);color:var(--mid);border:1px solid transparent}
+#bandChips .chip.on{background:rgba(201,169,97,.16);color:#e8ddc6;border-color:rgba(201,169,97,.45)}
 .xclose{position:absolute;top:10px;right:12px;width:34px;height:34px;border-radius:50%;
   background:rgba(255,255,255,.08);border:1px solid var(--line);color:var(--dim);
   font-size:15px;line-height:1;cursor:pointer;z-index:3}
@@ -507,6 +527,17 @@ input,textarea{font-size:16px}
     <div id="subjChips"></div>
     <div class="kbbody"><div id="subjBody" class="kbpane show" style="padding-right:4px"></div></div>
     <button class="btn ghost" id="closeSubj" style="margin-top:10px">关闭</button>
+  </div>
+</div>
+
+<!-- 分段原文 -->
+<div class="sheet" id="sheetBand">
+  <div class="card kbcard">
+    <div class="faqhead"><h3 id="bandTitle">分段原文</h3></div>
+    <div id="bandIntro" style="font-size:12.5px;color:var(--dim);line-height:1.7;margin:0 0 10px"></div>
+    <div id="bandChips"></div>
+    <div class="kbbody"><div id="bandBody" class="kbpane show" style="padding-right:4px"></div></div>
+    <button class="btn ghost" id="closeBand" style="margin-top:10px">关闭</button>
   </div>
 </div>
 
@@ -921,6 +952,16 @@ function profileText(p){
     rows.push('各科：'+names.map(k=>k+' '+sc[k]).join('、'));
     const low=names.filter(k=>sc[k]<LOW_LINE[k]).filter(Boolean);
     if(low.length) rows.push('低分段科目（按这套方法的划分）：'+low.join('、'));
+    try{
+      const lns=bandLines();
+      const det=names.map(function(k){
+        const ln=lns.filter(function(x){return x.s===k;})[0]; if(!ln) return null;
+        const v=sc[k];
+        const b=v<ln.low?'低分段':(v>ln.high?'高分段':'中分段');
+        return k+' '+v+'（'+b+'）';
+      }).filter(Boolean);
+      if(det.length) rows.push('逐科分段：'+det.join('、'));
+    }catch(e){}
   }
   if(p.target) rows.push('目标：'+p.target);
   if(p.weak) rows.push('最拖后腿：'+p.weak);
@@ -930,6 +971,32 @@ function profileText(p){
 }
 const LOW_LINE={语文:90,数学:95,英语:95,物理:60,化学:60,生物:60,历史:60,政治:60,地理:60};
 
+/* 回答必须落在这套原文上：把学生该读的分段原文整段塞进系统提示 */
+function bandPrompt(){
+  try{
+    const j=bandJudge();
+    if(!j.filled.length&&j.total==null) return '';
+    const need=(j.need||[]).slice();
+    if(!need.length&&j.totalBand) need.push(BAND_KEY[j.totalBand]);
+    need.push('b0');
+    const seen=[];
+    let txt='\n\n【分段判定的依据（原文，必须照这个回答）】\n';
+    const rows=j.filled.map(function(r){return r.s+' '+r.v+' → '+r.band;});
+    if(j.total!=null) txt+='总分 '+j.total+' → '+j.totalBand+'\n';
+    if(rows.length) txt+='逐科：'+rows.join('；')+'\n';
+    if(j.weakAbs.length) txt+='低分段科目（必须按低分段那套学）：'+j.weakAbs.join('、')+'\n';
+    if(j.weakRel.length) txt+='比他自己其他科低一档的科目：'+j.weakRel.join('、')+'\n';
+    need.forEach(function(k){
+      if(seen.indexOf(k)>=0) return; seen.push(k);
+      const sec=bandSection(k); if(!sec) return;
+      txt+='\n--- '+sec.h+' ---\n'+sec.md+'\n';
+    });
+    txt+='\n【硬约束】上面的原文是这个学生这个分段的全部依据：结论不许改、不许简化成一句口号、不许把别的分段的策略混进来。'+
+      '回答要具体到当天能做的步骤、判断标准和自查方法，篇幅不设上限，宁可长、宁可细，也不要压缩成要点。'+
+      '原文里提到的资料名、数字（470/570、20% 强扣、乘 1.5、5–10 秒看 8 次、两周两三科等）可以照用。';
+    return txt;
+  }catch(e){ return ''; }
+}
 function buildMessages(){
   const q=msgs.filter(m=>m.role==='user').map(m=>m.content).join(' ').slice(-300);
   const hits=bm25(q||'学习方法',8);
@@ -942,10 +1009,7 @@ function buildMessages(){
   const ctxCore=core.map(c=>cut(c.t)).filter(Boolean).join('\n');
   const ctxRest=rest.map(c=>cut(c.t)).filter(Boolean).join('\n');
   const pf=profile();
-  let stageTip='';
-  if(pf.stage==='低分段') stageTip='\n\n【阶段判断】他是低分段：先打基础，不要给题海和查漏补缺的方案，语英可以暂时少花时间。';
-  else if(pf.stage==='中分段') stageTip='\n\n【阶段判断】他是中分段：查漏补缺 + 把中档题做熟，不建议现在去攻压轴题。';
-  else if(pf.stage==='高分段') stageTip='\n\n【阶段判断】他是高分段：精益求精，难题和细节提分。';
+  const stageTip=bandPrompt();
   const emo=emotionScan(q);
   window.__EMO__=emo;
   const cb=cardBlock(picks);
@@ -992,7 +1056,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.42';
+const APP_VER='1.3.43';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1307,10 +1371,7 @@ function buildMessages(q, picks){
     return t.slice(0,560).trim(); };
   const ctx=picks.map((c,i)=>'【资料'+(i+1)+'】'+(c.a?'《'+c.a+'》':'')+'\n'+cut(c.t)).join('\n\n');
   const pf=profile();
-  let stageTip='';
-  if(pf.stage==='低分段') stageTip='\n\n【阶段判断】他是低分段：先打基础，不要给题海和查漏补缺的方案，语英可以暂时少花时间。';
-  else if(pf.stage==='中分段') stageTip='\n\n【阶段判断】他是中分段：查漏补缺 + 把中档题做熟，不建议现在去攻压轴题。';
-  else if(pf.stage==='高分段') stageTip='\n\n【阶段判断】他是高分段：精益求精，难题和细节提分。';
+  const stageTip=bandPrompt();
   const emo=emotionScan(q);
   window.__EMO__=emo;
   const cb=cardBlock(picks);
@@ -1789,7 +1850,8 @@ function diagScore(){
 
 // ---------- 判据：每条都写清“标准是什么” ----------
 function diagFindings(){
-  const a=diagAns, sc=diagScore(), stage=stageFromTotal(AV('total'));
+  const _BJ=(typeof bandJudge==='function'&&window.__BAND__)?bandJudge():null;
+  const a=diagAns, sc=diagScore(), stage=(_BJ&&_BJ.totalBand)?_BJ.totalBand:stageFromTotal(AV('total'));
   const F=[];
   function add(level,title,std,mine,why,fix){ F.push({lv:level,t:title,std:std,mine:mine,why:why,fix:fix}); }
 
@@ -2009,6 +2071,37 @@ function kbOpenArt(a){
   if(sh){ sh.classList.add('on'); const c=sh.querySelector('.card'); if(c) c.scrollTop=0; }
   return true;
 }
+function bandChips(active){
+  const box=$('#bandChips'); if(!box) return;
+  const ks=['b0','b1','b2','b3'];
+  box.innerHTML=ks.map(function(k){
+    return '<button class="chip'+(k===active?' on':'')+'" data-band="'+k+'">'+BAND_LABEL[k]+'</button>';
+  }).join('');
+}
+function openBand(k){
+  const d=bandData();
+  if(!d){ try{ toast('分段原文还在加载，稍等几秒再点'); }catch(_){} return; }
+  const sec=bandSection(k)||bandSection('b0');
+  if(!sec) return;
+  const t=$('#bandTitle'); if(t) t.textContent=sec.h;
+  const intro=$('#bandIntro');
+  if(intro){
+    const j=(typeof bandJudge==='function')?bandJudge():null;
+    let mine='';
+    if(j&&(j.total!=null||j.filled.length)){
+      const parts=[];
+      if(j.total!=null) parts.push('总分 '+j.total+'（'+j.totalBand+'）');
+      if(j.filled.length) parts.push(j.filled.map(function(r){return r.s+' '+r.v+'（'+r.band+'）';}).join('、'));
+      mine='你的判定：'+parts.join('；')+'。';
+    }
+    intro.textContent=(mine?mine:'')+(k==='b0'&&d.intro?d.intro:'原文全文，未删节。');
+  }
+  const body=$('#bandBody'); if(body) body.innerHTML=mdSubj(sec.md);
+  bandChips(sec.k);
+  closeSheets(); $('#sheetBand').classList.add('on');
+  const c=$('#sheetBand .card'); if(c) c.scrollTop=0;
+  const pane=$('#bandBody'); if(pane) pane.scrollTop=0;
+}
 var kbPending=null;
 function kbFlushPending(){
   if(!kbPending) return;
@@ -2055,14 +2148,26 @@ function subjTitleOf(k){
 }
 /* 逐行渲染：### 小标题、数字/短横列表、段落；粗体保留 */
 function mdSubj(s){
-  const lines=esc(s||'').split('\n');
-  let out='', buf=[];
+  const lines=String(s||'').split('\n');
+  let out='', buf=[], tbl=[];
   const flush=function(){
     if(!buf.length) return;
     out+='<p>'+buf.join('<br>')+'</p>'; buf=[];
   };
+  const flushTbl=function(){
+    if(!tbl.length) return;
+    const rows=tbl.map(function(r){
+      return r.replace(/^\s*\|/,'').replace(/\|\s*$/,'').split('|').map(function(c){return c.trim();});
+    }).filter(function(c){ return !c.every(function(x){return /^:?-{2,}:?$/.test(x)||x==='';}); });
+    out+='<table>'+(rows.length?('<tr>'+rows[0].map(function(c){return '<th>'+c+'</th>';}).join('')+'</tr>'):'')+
+      rows.slice(1).map(function(c){return '<tr>'+c.map(function(x){return '<td>'+x+'</td>';}).join('')+'</tr>';}).join('')+
+      '</table>';
+    tbl=[];
+  };
   lines.forEach(function(raw){
     const ln=raw.replace(/\s+$/,'');
+    if(/^\s*\|/.test(ln)){ flush(); tbl.push(ln); return; }
+    flushTbl();
     if(!ln.trim()){ flush(); return; }
     const m=/^#{2,4}\s*(.+)$/.exec(ln);
     if(m){ flush(); out+='<div class="sh">'+m[1].replace(/\*\*(.+?)\*\*/g,'$1')+'</div>'; return; }
@@ -2070,8 +2175,8 @@ function mdSubj(s){
     if(li){ flush(); out+='<p class="li">'+li[1].replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')+'</p>'; return; }
     buf.push(ln.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>'));
   });
-  flush();
-  return out || '<p class="note">这一节没有正文</p>';
+  flush(); flushTbl();
+  return out.replace(/<p><\/p>/g,'') || '<p class="note">这一节没有正文</p>';
 }
 function paintSubjChips(active){
   const box=$('#subjChips'); if(!box) return;
@@ -2140,6 +2245,47 @@ function reportHTML(){
       :r.stage==='中分段'?'中分段做两件事：查漏补缺 + 中档题专项，不碰压轴。'
       :r.stage==='高分段'?'高分段精益求精：难题训练（有门槛）+ 上限高的细节。'
       :'总分档没判出来，先补总分。')+'</b></p></div>';
+
+  // 分段判断：判定线照抄原文
+  const BJ=(typeof bandJudge==='function'&&window.__BAND__)?bandJudge():{rows:[],filled:[],weakAbs:[],weakRel:[],need:[],totalBand:'',total:null};
+  h+='<div class="rsect">X、你的分段判断（判定线照抄原文）</div>';
+  h+='<div class="ritem">';
+  if(BJ.total!=null){
+    h+='<p>总分 <b>'+BJ.total+'</b> → <b>'+BJ.totalBand+'</b>'+
+       (BJ.totalBand==='低分段'?'（470 分以下）':BJ.totalBand==='高分段'?'（570 分以上）':'（470 到 570 分）')+'</p>';
+  }
+  if(BJ.filled.length){
+    h+='<p style="margin-top:8px"><b>逐科</b>（语数外 150 满分，其余 100）</p>';
+    h+=BJ.filled.map(function(r){
+      const tail=r.band==='低分段'?('低于 '+r.low+'，按第二部分学这一科')
+        :r.band==='高分段'?('高于 '+r.high+'，按第四部分')
+        :('在 '+r.low+' 到 '+r.high+' 之间，按第三部分');
+      return '<p style="color:var(--mid);font-size:12.5px">'+esc(r.s)+' <b>'+r.v+'</b> → '+r.band+'　'+tail+'</p>';
+    }).join('');
+  }else{
+    h+='<p>没填各科分数，只能按总分粗判。想判准弱科，回问卷把各科分数填上。</p>';
+  }
+  if(BJ.weakAbs.length){
+    h+='<p style="margin-top:8px">低分段的科目：<b>'+esc(BJ.weakAbs.join('、'))+'</b>。原文的话：如果你总分不低，但任意一科属于低分段范畴，那也必须按照低分段的内容来学习这个科目。</p>';
+  }
+  if(BJ.weakRel.length){
+    h+='<p style="margin-top:6px">比你自己其他科低一档的：<b>'+esc(BJ.weakRel.join('、'))+'</b>。原文里语文 115、数学 140、英语 138 那种情况，先在它上下功夫。</p>';
+  }
+  if(!BJ.weakAbs.length&&!BJ.weakRel.length&&BJ.filled.length){
+    h+='<p style="margin-top:6px">各科都过了低分线，没有绝对弱科。</p>';
+  }
+  h+='</div>';
+
+  // 按分段给原文
+  const needBands=[];
+  (BJ.need||[]).forEach(function(k){ if(needBands.indexOf(k)<0) needBands.push(k); });
+  if(needBands.indexOf('b0')<0) needBands.push('b0');
+  h+='<div class="rsect">X、你这个分段该怎么做（原文全文，未删节）</div>';
+  h+='<div class="ritem"><p>下面这几节是按你刚才的判定挑出来的，一条不改地给你：</p>'+
+     needBands.map(function(k){
+       return '<button class="btn ghost" data-band="'+k+'" style="margin:6px 8px 0 0">'+esc(bandTitleOf(k))+'</button>';
+     }).join('')+
+     '<p style="margin-top:10px;color:var(--dim);font-size:12.5px">分科落地：某科判成低分段，就只对这一科用第二部分；判成中分段用第三部分；高分段用第四部分。混着用会走弯路。</p></div>';
 
   // 弱科：直接给到对应的学科方法（原文全文，不删节）
   const weakList=(a.weak&&a.weak.list)?a.weak.list.slice():[];
@@ -2310,6 +2456,17 @@ function saveDiag(){
   p.score=r.score;
   p.diagAt=Date.now();
   p.diagIssues=r.items.map(function(x){return x.t;});
+  try{
+    const j=bandJudge();
+    if(j.filled.length){
+      p.subj={};
+      j.filled.forEach(function(x){ p.subj[x.s]=x.v; });
+    }
+    if(j.total!=null) p.total=j.total;
+    if(j.totalBand) p.stage=j.totalBand;
+    const weakAll=j.weakAbs.concat(j.weakRel);
+    if(weakAll.length) p.weak=weakAll.join('、');
+  }catch(e){}
   setProfile(p);
   try{
     histPush(HIST_D,{t:Date.now(),grade:p.grade,stage:r.stage||'',weak:p.weak||'',
@@ -2361,10 +2518,100 @@ function updateDiagProgress(){
   if(st) st.textContent=answered+'/'+DIAG_SHOW.length+' 题 · 规划清单 '+done+'/'+CHK_().length;
 }
 
+/* ================= 分段判断：严格按《分数分段与题目难度》 ================= */
+const BAND_DEFAULT_LINES=[
+  {s:'语文',full:150,low:90,mid_high:115,high:115},
+  {s:'数学',full:150,low:95,mid_high:125,high:125},
+  {s:'英语',full:150,low:95,mid_high:125,high:125},
+  {s:'物理',full:100,low:60,mid_high:90,high:85},
+  {s:'化学',full:100,low:60,mid_high:85,high:85},
+  {s:'生物',full:100,low:60,mid_high:75,high:80},
+  {s:'历史',full:100,low:60,mid_high:80,high:80},
+  {s:'政治',full:100,low:60,mid_high:80,high:80},
+  {s:'地理',full:100,low:60,mid_high:80,high:80}
+];
+function bandData(){ return (typeof window.__BAND__!=='undefined')?window.__BAND__:null; }
+function bandLines(){ const d=bandData(); return (d&&d.lines&&d.lines.length)?d.lines:BAND_DEFAULT_LINES; }
+function bandSection(k){ const d=bandData(); if(!d) return null;
+  return (d.sections||[]).filter(function(x){return x.k===k;})[0]||null; }
+const BAND_FALLBACK={'b0':'一、学生分数三阶段与题目难度三阶段','b1':'二、低分段学生的高效规划',
+  'b2':'三、中分段学生的学习策略','b3':'四、高分段学生的学习规划'};
+const BAND_KEY={'低分段':'b1','中分段':'b2','高分段':'b3'};
+const BAND_LABEL={'b0':'分数三阶段 + 题目难度','b1':'低分段','b2':'中分段','b3':'高分段'};
+function bandTitleOf(k){ const sec=bandSection(k); return (sec&&sec.h)||BAND_FALLBACK[k]||''; }
+function scoresMap(){ const v=diagAns.scores; return (v&&typeof v==='object')?v:{}; }
+function totalNum(){
+  let t=diagAns.totalNum;
+  if(t!=null&&t!=='' && !isNaN(+t)) return +t;
+  const sc=scoresMap(), ks=Object.keys(sc).filter(function(k){return sc[k]!=null&&sc[k]!==''&&!isNaN(+sc[k]);});
+  if(ks.length>=4){ return ks.reduce(function(a,k){return a + (+sc[k]);},0); }
+  return null;
+}
+function subjBandOf(name){
+  const sc=scoresMap()[name];
+  if(sc==null||sc===''||isNaN(+sc)) return null;
+  const line=bandLines().filter(function(x){return x.s===name;})[0];
+  if(!line) return null;
+  const v=+sc;
+  if(v<line.low)  return {band:'低分段',v:v,line:line};
+  if(v>line.high) return {band:'高分段',v:v,line:line};
+  return {band:'中分段',v:v,line:line};
+}
+function totalBandOf(t){
+  if(t==null) return '';
+  if(t<470) return '低分段';
+  if(t>570) return '高分段';
+  return '中分段';
+}
+function bandJudge(){
+  const rows=bandLines().map(function(l){
+    const r=subjBandOf(l.s);
+    return {s:l.s,v:r?r.v:null,band:r?r.band:'',low:l.low,high:l.high,full:l.full};
+  });
+  const filled=rows.filter(function(r){return r.v!=null;});
+  const t=totalNum();
+  const tb=totalBandOf(t);
+  const lv={'低分段':0,'中分段':1,'高分段':2};
+  let maxLv=-1;
+  filled.forEach(function(r){ if(lv[r.band]>maxLv) maxLv=lv[r.band]; });
+  const weakAbs=filled.filter(function(r){return r.band==='低分段';}).map(function(r){return r.s;});
+  const weakRel=filled.filter(function(r){return r.band!=='低分段' && maxLv>=0 && lv[r.band]<maxLv;}).map(function(r){return r.s;});
+  const need=[];
+  if(tb) need.push(BAND_KEY[tb]);
+  filled.forEach(function(r){ const k=BAND_KEY[r.band]; if(k&&need.indexOf(k)<0) need.push(k); });
+  need.sort();
+  return {rows:rows,filled:filled,total:t,totalBand:tb,weakAbs:weakAbs,weakRel:weakRel,need:need,maxBand:maxLv===2?'高分段':maxLv===1?'中分段':maxLv===0?'低分段':''};
+}
+function scoreBlock(){
+  const cur=scoresMap();
+  const t=diagAns.totalNum;
+  return '<div class="rsect">各科分数<span style="float:right;font-weight:400;color:var(--dim)">按原文的线，分科判分段</span></div>'+
+    '<div class="note" style="margin:-2px 0 8px;line-height:1.7">语数外 150 满分，物理化学生物历史政治地理 100 满分；没考的留空。判断线照抄原文：语文低于 90、数学英语低于 95、其余低于 60 算低分段；语文高于 115、数学英语高于 125、物理化学高于 85、生物史政地高于 80 算高分段；中间是中分段。</div>'+
+    '<div class="scgrid">'+
+    '<label class="sc total">总分（750 满分）<input type="number" inputmode="numeric" min="0" max="750" data-sct="1" value="'+(t!=null&&t!==''?t:'')+'" placeholder="例如 480"></label>'+
+    bandLines().map(function(l){
+      const v=cur[l.s];
+      return '<label class="sc">'+l.s+'<input type="number" inputmode="numeric" min="0" max="'+l.full+'" data-sc="'+l.s+'" value="'+(v!=null&&v!==''?v:'')+'" placeholder="'+l.low+' 以下算低"></label>';
+    }).join('')+'</div>'+
+    '<div id="bandLive"></div>';
+}
+function bandLiveText(){
+  const j=bandJudge();
+  if(!j.filled.length&&j.total==null) return '填上分数，这里会实时显示判定结果；不填就按下面的选择题粗判。';
+  const seg=[];
+  if(j.total!=null) seg.push('总分 <b>'+j.total+'</b>（'+j.totalBand+'）');
+  const per=j.filled.map(function(r){return r.s+' <b>'+r.v+'</b>（'+r.band+'）';}).join('　');
+  let out=seg.join('　')+(per?('<br>'+per):'');
+  if(j.weakAbs.length) out+='<br>低分段的科目（必须按第二部分学）：<b>'+j.weakAbs.join('、')+'</b>';
+  if(j.weakRel.length) out+='<br>低于你自己其他科目的：<b>'+j.weakRel.join('、')+'</b>（原文里语文 115 对数学 140 那种情况，先在它上下功夫）';
+  if(!j.weakAbs.length&&!j.weakRel.length&&j.filled.length) out+='<br>各科都过了低分线。';
+  const live=$('#bandLive'); if(live) live.innerHTML=out;
+  return out;
+}
 function renderDiag(){
   const box=$('#diagBody'); if(!box) return;
   let lastSec=null;
-  box.innerHTML=DIAG_SHOW.map(function(d,i){
+  box.innerHTML=scoreBlock()+DIAG_SHOW.map(function(d,i){
     let head='';
     if(d.sec!==lastSec){
       const secQs=DIAG_SHOW.filter(function(x){return x.sec===d.sec;});
@@ -2398,8 +2645,22 @@ $('#openDiag').onclick=function(){
        diagAns = (dft && typeof dft==='object') ? dft : {}; }catch(e){ diagAns={}; }
   if(!Object.keys(diagAns).length){ chkAns={}; }
   renderDiag();closeSheets();
-  $('#sheetDiag').classList.add('on');const c=$('#sheetDiag .card');if(c)c.scrollTop=0;};
+  $('#sheetDiag').classList.add('on');const c=$('#sheetDiag .card');if(c)c.scrollTop=0;
+  try{ bandLiveText(); }catch(e){}};
 $('#closeDiag').onclick=function(){$('#sheetDiag').classList.remove('on');};
+$('#diagBody').addEventListener('input',function(e){
+  const inp=e.target.closest('input[data-sc],input[data-sct]');
+  if(!inp) return;
+  if(inp.dataset.sct){
+    diagAns.totalNum=(inp.value===''?null:+inp.value);
+  }else{
+    if(!diagAns.scores||typeof diagAns.scores!=='object') diagAns.scores={};
+    if(inp.value==='') delete diagAns.scores[inp.dataset.sc];
+    else diagAns.scores[inp.dataset.sc]=+inp.value;
+  }
+  try{ localStorage.setItem('xww_diag_draft', JSON.stringify(diagAns)); }catch(_){}
+  bandLiveText();
+});
 $('#diagBody').addEventListener('click',function(e){
   const b=e.target.closest('.opt'); if(!b) return;
   const id=b.dataset.q;
@@ -2460,6 +2721,8 @@ document.addEventListener('click',function(e){
     const pane=$('#sheetReport .kbpane'); if(pane) pane.scrollTop=0;
     return;
   }
+  const bd=e.target.closest('[data-band]');
+  if(bd){ openBand(bd.dataset.band); return; }
   const sj=e.target.closest('[data-subj]');
   if(sj){ openSubj(sj.dataset.subj); return; }
   const k=e.target.closest('[data-kbt],[data-open]');
@@ -2672,6 +2935,11 @@ function kbOpen(a){
   kbPane('kbRead');
 }
 $('#btnSubjAll').onclick=function(){ openSubj('s0'); };
+$('#closeBand').onclick=function(){ $('#sheetBand').classList.remove('on'); };
+$('#bandChips').addEventListener('click',function(e){
+  const b=e.target.closest('[data-band]'); if(!b) return;
+  openBand(b.dataset.band);
+});
 $('#closeSubj').onclick=function(){ $('#sheetSubj').classList.remove('on'); };
 $('#subjChips').addEventListener('click',function(e){
   const b=e.target.closest('[data-subj]'); if(!b) return;
@@ -2798,6 +3066,22 @@ $('#faqList').addEventListener('click',e=>{
     if(box2){ if(sv){ box2.style.display=''; box2.innerHTML='<b>这篇解决的是：</b>'+esc(sv); } else box2.style.display='none'; }
   }catch(e){}
   $('#faqDa').innerHTML=md(f.a||'（暂无）');
+  try{
+    const j=bandJudge();
+    if(j.filled.length||j.total!=null){
+      const nb=[];
+      (j.need||[]).forEach(function(k){ if(nb.indexOf(k)<0) nb.push(k); });
+      if(nb.indexOf('b0')<0) nb.push('b0');
+      const mine=[];
+      if(j.total!=null) mine.push('总分 '+j.total+'（'+j.totalBand+'）');
+      if(j.filled.length) mine.push(j.filled.map(function(r){return r.s+' '+r.v+'（'+r.band+'）';}).join('　'));
+      $('#faqDa').innerHTML+='<div class="rsect" style="margin-top:20px">按你的分段落地</div>'+
+        '<div class="ritem"><p style="font-size:12.5px;color:var(--mid)">判定：'+esc(mine.join('　'))+
+        '</p><p style="font-size:12.5px;color:var(--dim);margin-top:6px">上面这条回答是通用的；你这个分段具体怎么执行，看原文全文，一条没删。</p>'+
+        nb.map(function(k){return '<button class="btn ghost" data-band="'+k+'" style="margin:6px 8px 0 0">'+esc(bandTitleOf(k))+'</button>';}).join('')+
+        '</div>';
+    }
+  }catch(e){}
   $('#faqList').style.display='none';
   $('#faqDetail').style.display='';
   $('#sheetFaq .card').scrollTop=0;
@@ -2874,7 +3158,7 @@ document.querySelectorAll('.sheet').forEach(function(sh){
 (function(){
   try{ if(location.protocol==='https:'||location.protocol==='http:'){ navigator.serviceWorker.register('./sw.js').catch(function(){}); } }catch(e){}
   try{ boot(); }catch(e){}
-  var files=['kbtext.js','kbsolve.js','faqdata.js','faqauto.js','faqmore.js','faqfix.js','cards.js','findsrc.js','kb_checklist.js','plan_detail.js','kbdata.js','subj.js'];
+  var files=['kbtext.js','kbsolve.js','faqdata.js','faqauto.js','faqmore.js','faqfix.js','cards.js','findsrc.js','kb_checklist.js','plan_detail.js','kbdata.js','subj.js','band.js'];
   files.forEach(function(f){
     var el=document.createElement('script');
     el.src=f;
