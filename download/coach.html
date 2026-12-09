@@ -977,7 +977,13 @@ const LOW_LINE={语文:90,数学:95,英语:95,物理:60,化学:60,生物:60,历�
 function bandPrompt(){
   try{
     const j=bandJudge();
-    if(!j.filled.length&&j.total==null) return '';
+    if(!j.filled.length&&j.total==null){
+      const st=profile().stage;
+      const OLD={'低分段':'\n\n【阶段判断】他是低分段：先打基础，不要给题海和查漏补缺的方案，语英可以暂时少花时间。',
+        '中分段':'\n\n【阶段判断】他是中分段：查漏补缺 + 把中档题做熟，不建议现在去攻压轴题。',
+        '高分段':'\n\n【阶段判断】他是高分段：精益求精，难题和细节提分。'};
+      return OLD[st]||'';
+    }
     const need=(j.need||[]).slice();
     if(!need.length&&j.totalBand) need.push(BAND_KEY[j.totalBand]);
     need.push('b0');
@@ -1058,7 +1064,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.43';
+const APP_VER='1.3.44';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
