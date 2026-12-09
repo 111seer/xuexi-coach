@@ -202,6 +202,10 @@ input:focus,select:focus{border-color:var(--accent)}
 .mex{margin:8px 0 0;padding:8px 10px;background:rgba(255,255,255,.022);border-radius:8px;
   font-size:12px;color:#9fabbb;line-height:1.85}
 .msrc{margin:5px 0 0;font-size:12.5px;color:#c8d4e2;line-height:1.85}
+.solves{background:linear-gradient(90deg,rgba(127,168,217,.14),rgba(127,168,217,.04));
+  border-left:2px solid var(--accent);border-radius:10px;padding:10px 12px;margin:0 0 12px;
+  font-size:12.5px;line-height:1.8;color:#c3d2e3}
+.solves b{color:var(--accent);font-weight:600}
 .evd{margin-top:8px;border-top:1px dashed rgba(255,255,255,.08);padding-top:6px}
 .evd summary{cursor:pointer;color:var(--accent);font-size:12px;list-style:none}
 .evd p{margin:6px 0 0;font-size:12.5px;color:var(--mid);line-height:1.8}
@@ -551,6 +555,7 @@ input,textarea{font-size:16px}
     <div id="faqList"></div>
     <div id="faqDetail" style="display:none">
       <div class="q" id="faqDq" style="font-size:15px;font-weight:600;margin-top:4px"></div>
+      <div class="solves" id="faqSolve" style="display:none"></div>
       <div class="ans" id="faqDa"></div>
       <button class="btn ghost" id="faqBack">← 返回列表</button>
     </div>
@@ -966,7 +971,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.37';
+const APP_VER='1.3.38';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -2518,7 +2523,8 @@ function kbOpen(a){
   set('#kbTitle2','');
   set('#kbMeta',(a.sc?a.sc+' · ':'')+a.c+' · '+a.n+' 字');
   set('#kbTo',a.t);
-  set('#kbProb',a.p||'（这一篇是原始记录，见下方全文）');
+  const sv2=(window.__SOLVE__||{})[a.t||''];
+  set('#kbProb', sv2 ? ('这篇解决的是：'+sv2) : (a.p||'（这一篇是原始记录，见下方全文）'));
   const pts=$('#kbPts');
   if(pts) pts.innerHTML=(a.k&&a.k.length)
     ? a.k.map((x,j)=>'<div class="pt"><i>'+(j+1)+'</i><span>'+esc(x)+'</span></div>').join('')
@@ -2643,6 +2649,11 @@ $('#faqList').addEventListener('click',e=>{
   const f=faqShown[+d.dataset.i]; if(!f)return;
   $('#faqTitle').textContent='详细说明';
   $('#faqDq').textContent=f.q;
+  try{
+    const sv=(window.__SOLVE__||{})[f.src||''];
+    const box2=$('#faqSolve');
+    if(box2){ if(sv){ box2.style.display=''; box2.innerHTML='<b>这篇解决的是：</b>'+esc(sv); } else box2.style.display='none'; }
+  }catch(e){}
   $('#faqDa').innerHTML=md(f.a||'（暂无）');
   $('#faqList').style.display='none';
   $('#faqDetail').style.display='';
@@ -2720,7 +2731,7 @@ document.querySelectorAll('.sheet').forEach(function(sh){
 (function(){
   try{ if(location.protocol==='https:'||location.protocol==='http:'){ navigator.serviceWorker.register('./sw.js').catch(function(){}); } }catch(e){}
   try{ boot(); }catch(e){}
-  var files=['kbtext.js','faqdata.js','faqauto.js','faqmore.js','faqfix.js','cards.js','findsrc.js','kb_checklist.js','plan_detail.js','kbdata.js'];
+  var files=['kbtext.js','kbsolve.js','faqdata.js','faqauto.js','faqmore.js','faqfix.js','cards.js','findsrc.js','kb_checklist.js','plan_detail.js','kbdata.js'];
   files.forEach(function(f){
     var el=document.createElement('script');
     el.src=f;
