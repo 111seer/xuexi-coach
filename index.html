@@ -280,6 +280,15 @@ input:focus,select:focus{border-color:var(--accent)}
 .kbpts{font-size:15.5px;line-height:1.88;color:#cfd7e3;letter-spacing:.01em}
 .kbpts .pt{display:flex;gap:8px;margin-bottom:9px}
 .kbpts .n{color:var(--accent);font-weight:700;flex:0 0 auto}
+#subjBody{font-size:15px;line-height:1.95;color:#c9d3df}
+#subjBody p{margin:0 0 12px}
+#subjBody .sh{font-size:15px;font-weight:700;color:#e8ddc6;margin:20px 0 8px;letter-spacing:.3px}
+#subjBody .li{margin:0 0 8px;padding-left:12px;position:relative}
+#subjBody .li:before{content:'';position:absolute;left:0;top:11px;width:4px;height:4px;border-radius:50%;background:var(--gold);opacity:.7}
+#subjBody b{color:#eef2f7;font-weight:600}
+#subjChips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+#subjChips .chip{font-size:12.5px;padding:6px 11px;border-radius:999px;background:var(--panel2);color:var(--mid);border:1px solid transparent}
+#subjChips .chip.on{background:rgba(201,169,97,.16);color:#e8ddc6;border-color:rgba(201,169,97,.45)}
 .kbfull{white-space:pre-wrap;font-size:16.5px;line-height:1.92;color:#c8d2de;
   letter-spacing:.012em;text-align:left;margin-top:12px;padding-top:12px;
   border-top:1px solid rgba(255,255,255,.05);word-break:normal;overflow-wrap:break-word}
@@ -468,6 +477,7 @@ input,textarea{font-size:16px}
       <button class="vseg on" data-v="list">按主题</button>
       <button class="vseg" data-v="map">导图</button>
     </div>
+    <button class="btn ghost" id="btnSubjAll" style="width:100%;margin:0 0 10px">各科学习方法（语数英理化生史政地 · 全文）</button>
     <div id="kbChips" class="chips"></div>
     <div id="kbChips2" class="chips" style="display:none"></div>
     <div class="kbbody" id="kbBodyWrap">
@@ -486,6 +496,17 @@ input,textarea{font-size:16px}
       </div>
     </div>
     <button class="btn ghost" id="closeKB" style="margin-top:10px">关闭</button>
+  </div>
+</div>
+
+<!-- 各科学习方法 -->
+<div class="sheet" id="sheetSubj">
+  <div class="card kbcard">
+    <div class="faqhead"><h3 id="subjTitle">各科学习方法</h3></div>
+    <div id="subjIntro" style="font-size:12.5px;color:var(--dim);line-height:1.7;margin:0 0 10px"></div>
+    <div id="subjChips"></div>
+    <div class="kbbody"><div id="subjBody" class="kbpane show" style="padding-right:4px"></div></div>
+    <button class="btn ghost" id="closeSubj" style="margin-top:10px">关闭</button>
   </div>
 </div>
 
@@ -971,7 +992,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.41';
+const APP_VER='1.3.42';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -2015,6 +2036,64 @@ function kbResolve(el){
   const card=el.closest('.ritem')||el.parentElement;
   return kbFindBest(card?card.textContent:'');
 }
+
+/* ================= 各科学习方法：原文全文，按弱科直接给到 ================= */
+const SUBJ_MAP={'语文':'s0','数学':'s1','物理':'s1','英语':'s2',
+  '历史':'s3','政治':'s3','地理':'s3','生物':'s3','化学':'s4'};
+const SUBJ_ORDER=[['s0','语文'],['s1','数学与物理'],['s2','英语'],['s3','史政地生'],
+  ['s4','化学'],['s5','突破学校系统']];
+const SUBJ_FALLBACK={'s0':'一、语文','s1':'二、数学与物理','s2':'三、英语',
+  's3':'四、历史、政治、地理、生物','s4':'五、化学','s5':'六、突破学校系统，重塑学习认知'};
+function subjData(){ return (typeof window.__SUBJ__!=='undefined')?window.__SUBJ__:null; }
+function subjSection(k){
+  const d=subjData(); if(!d) return null;
+  return (d.sections||[]).filter(function(x){return x.k===k;})[0]||null;
+}
+function subjTitleOf(k){
+  const sec=subjSection(k);
+  return (sec&&sec.h)||SUBJ_FALLBACK[k]||'各科学习方法';
+}
+/* 逐行渲染：### 小标题、数字/短横列表、段落；粗体保留 */
+function mdSubj(s){
+  const lines=esc(s||'').split('\n');
+  let out='', buf=[];
+  const flush=function(){
+    if(!buf.length) return;
+    out+='<p>'+buf.join('<br>')+'</p>'; buf=[];
+  };
+  lines.forEach(function(raw){
+    const ln=raw.replace(/\s+$/,'');
+    if(!ln.trim()){ flush(); return; }
+    const m=/^#{2,4}\s*(.+)$/.exec(ln);
+    if(m){ flush(); out+='<div class="sh">'+m[1].replace(/\*\*(.+?)\*\*/g,'$1')+'</div>'; return; }
+    const li=/^\s{0,3}(?:\d+[.、]|[-•])\s+(.+)$/.exec(ln);
+    if(li){ flush(); out+='<p class="li">'+li[1].replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')+'</p>'; return; }
+    buf.push(ln.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>'));
+  });
+  flush();
+  return out || '<p class="note">这一节没有正文</p>';
+}
+function paintSubjChips(active){
+  const box=$('#subjChips'); if(!box) return;
+  box.innerHTML=SUBJ_ORDER.map(function(it){
+    return '<button class="chip'+(it[0]===active?' on':'')+'" data-subj="'+it[0]+'">'+it[1]+'</button>';
+  }).join('');
+}
+function openSubj(k){
+  const d=subjData();
+  if(!d){ try{ toast('各科方法还在加载，稍等几秒再点'); }catch(_){} return; }
+  const sec=subjSection(k)||subjSection('s0');
+  if(!sec) return;
+  const t=$('#subjTitle'); if(t) t.textContent=sec.h;
+  const intro=$('#subjIntro');
+  if(intro) intro.textContent=(k==='s0'?(d.intro||''):'')||'原文全文，未删节。';
+  const body=$('#subjBody'); if(body) body.innerHTML=mdSubj(sec.md);
+  paintSubjChips(sec.k);
+  closeSheets(); $('#sheetSubj').classList.add('on');
+  const c=$('#sheetSubj .card'); if(c) c.scrollTop=0;
+  const pane=$('#subjBody'); if(pane) pane.scrollTop=0;
+}
+
 /* 分段适配：低分段别推高分段的篇目，反之亦然 */
 function artFor(map, stage){
   if(!map) return '';
@@ -2061,6 +2140,29 @@ function reportHTML(){
       :r.stage==='中分段'?'中分段做两件事：查漏补缺 + 中档题专项，不碰压轴。'
       :r.stage==='高分段'?'高分段精益求精：难题训练（有门槛）+ 上限高的细节。'
       :'总分档没判出来，先补总分。')+'</b></p></div>';
+
+  // 弱科：直接给到对应的学科方法（原文全文，不删节）
+  const weakList=(a.weak&&a.weak.list)?a.weak.list.slice():[];
+  h+='<div class="rsect">X、你的弱科怎么学（原文全文，未删节）</div>';
+  if(weakList.length){
+    const seen=[];
+    weakList.forEach(function(name){
+      const k=SUBJ_MAP[name]; if(!k||seen.indexOf(k)>=0) return; seen.push(k);
+      const names=weakList.filter(function(x){return SUBJ_MAP[x]===k;});
+      h+='<div class="ritem"><h4>'+esc(names.join('、'))+'</h4>'+
+         '<p>对应这一节：'+esc(subjTitleOf(k))+'</p>'+
+         '<button class="btn ghost" data-subj="'+k+'" style="margin-top:8px">看这科的完整方法</button></div>';
+    });
+    if(SUBJ_MAP[weakList[0]]==='s1'||weakList.indexOf('数学')>=0||weakList.indexOf('物理')>=0){
+      h+='<div class="ritem"><p style="color:var(--dim);font-size:12.5px">数学和物理的完整策略在同一节里，一起看。</p></div>';
+    }
+  }else{
+    h+='<div class="ritem"><p>你没勾出弱科。可以直接按科目看方法，语文、数学与物理、英语、史政地生、化学都在一起。</p>'+
+       '<button class="btn ghost" data-subj="s0" style="margin-top:8px">打开各科方法</button></div>';
+  }
+  h+='<div class="ritem"><h4>不管哪科都值得先读的一节</h4>'+
+     '<p>'+esc(subjTitleOf('s5'))+'：离开学校和老师，你会怎么备考——这一节讲的是整个学习节奏怎么自己定。</p>'+
+     '<button class="btn ghost" data-subj="s5" style="margin-top:8px">看这一节</button></div>';
 
   // 四维打分不再单独成段，保持规划主线
   const PLAN={
@@ -2139,7 +2241,7 @@ function reportHTML(){
   }
 
   // 14 天清单按用户要求去掉
-  const CN=['一','二','三','四','五','六','七','八'];
+  const CN=['一','二','三','四','五','六','七','八','九','十','十一','十二'];
   let n=0;
   h=h.replace(/<div class="rsect">X、/g,function(){ return '<div class="rsect">'+CN[n++]+'、'; });
   return h;
@@ -2358,6 +2460,8 @@ document.addEventListener('click',function(e){
     const pane=$('#sheetReport .kbpane'); if(pane) pane.scrollTop=0;
     return;
   }
+  const sj=e.target.closest('[data-subj]');
+  if(sj){ openSubj(sj.dataset.subj); return; }
   const k=e.target.closest('[data-kbt],[data-open]');
   if(k){
     if(kbOpenArt(kbResolve(k))) return;
@@ -2567,6 +2671,12 @@ function kbOpen(a){
   set('#kbToggle','展开全文');
   kbPane('kbRead');
 }
+$('#btnSubjAll').onclick=function(){ openSubj('s0'); };
+$('#closeSubj').onclick=function(){ $('#sheetSubj').classList.remove('on'); };
+$('#subjChips').addEventListener('click',function(e){
+  const b=e.target.closest('[data-subj]'); if(!b) return;
+  openSubj(b.dataset.subj);
+});
 $('#btnKB').onclick=()=>{
   closeSheets();
   kbCat='全部'; kbSub='全部'; kbView='list';
@@ -2764,7 +2874,7 @@ document.querySelectorAll('.sheet').forEach(function(sh){
 (function(){
   try{ if(location.protocol==='https:'||location.protocol==='http:'){ navigator.serviceWorker.register('./sw.js').catch(function(){}); } }catch(e){}
   try{ boot(); }catch(e){}
-  var files=['kbtext.js','kbsolve.js','faqdata.js','faqauto.js','faqmore.js','faqfix.js','cards.js','findsrc.js','kb_checklist.js','plan_detail.js','kbdata.js'];
+  var files=['kbtext.js','kbsolve.js','faqdata.js','faqauto.js','faqmore.js','faqfix.js','cards.js','findsrc.js','kb_checklist.js','plan_detail.js','kbdata.js','subj.js'];
   files.forEach(function(f){
     var el=document.createElement('script');
     el.src=f;
