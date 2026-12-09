@@ -962,7 +962,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.28';
+const APP_VER='1.3.29';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1903,7 +1903,25 @@ function diagFindings(){
 function srcFor(title){
   const map=(window.__FINDSRC__||{})[title];
   if(!map) return null;
-  return {art:map.art||'', m:(map.m||[]), p:map.p||''};
+  return {art:map.art||'', m:(map.m||[]), p:map.p||'', rel:(map.rel||[])};
+}
+function kbByTitle(t){
+  const pool=(typeof KBDATA!=='undefined'&&KBDATA.length)?KBDATA:(window.__KBTEXT__||[]);
+  for(let i=0;i<pool.length;i++){ if(pool[i] && pool[i].t===t) return pool[i]; }
+  return null;
+}
+/* 分段适配：低分段别推高分段的篇目，反之亦然 */
+function artFor(map, stage){
+  if(!map) return '';
+  let t=map.art||'';
+  if(stage && t){
+    const tooHigh=(t.indexOf('高分段')>=0 && stage!=='高分段');
+    const tooLow =(t.indexOf('低分段')>=0 || t.indexOf('低分党')>=0 || t.indexOf('300多分')>=0) && stage!=='低分段';
+    if((tooHigh||tooLow) && map.alt) t=map.alt;
+    if(tooHigh && !map.alt) t='';
+    if(tooLow  && !map.alt) t='';
+  }
+  return t;
 }
 function planLineFor(title){
   const PD=(typeof window.__PLANDETAIL__!=='undefined'?window.__PLANDETAIL__:null);
@@ -1975,12 +1993,16 @@ function reportHTML(){
   }else{
     r.items.slice(0,10).forEach(function(x){
       const src=srcFor(x.t), pl=(src&&src.p)||planLineFor(x.t);
+      const art=src?artFor((window.__FINDSRC__||{})[x.t], r.stage):'';
       h+='<div class="ritem"><h4>'+x.t+'</h4>'+
          '<p><b>你的实际：</b>'+x.mine+'　<b>标准：</b>'+x.std+'</p>';
       if(pl) h+='<p><b>规划篇怎么说：</b>'+esc(pl)+'</p>';
       if(src){
-        h+='<p><b>方法篇怎么做</b>'+(src.art?('（'+esc(src.art)+'）'):'')+'：</p>'+
-           (src.m.length?src.m.map(function(l){return '<p class="msrc">· '+esc(l)+'</p>';}).join(''):'');
+        h+='<p><b>方法篇怎么做</b>'+(art?('（'+esc(art)+'）'):'')+'：</p>'+
+           (src.m.length?src.m.map(function(l){return '<p class="msrc">· '+esc(l)+'</p>';}).join(''):'')+
+           (art?('<button class="hact" data-kbt="'+esc(art)+'">打开这一篇全文 →</button>'):'')+
+           ((src&&src.rel&&src.rel.length)?('<p class="msrc" style="color:var(--dim);margin-top:6px">相关的还可以看：'+
+              src.rel.map(function(t){return '<button class="hact" data-kbt="'+esc(t)+'" style="margin-right:10px">'+esc(t)+'</button>';}).join('')+'</p>'):'');
       }else{
         h+='<p><b>怎么改：</b>'+x.fix+'</p>';
       }
@@ -2229,6 +2251,16 @@ document.addEventListener('click',function(e){
     const pane=$('#sheetReport .kbpane'); if(pane) pane.scrollTop=0;
     return;
   }
+  const k=e.target.closest('[data-kbt]');
+  if(k){
+    const a=kbByTitle(k.dataset.kbt);
+    if(a){
+      closeSheets(); kbOpen(a);
+      const sh=$('#sheetKB'); if(sh){ sh.classList.add('on'); const c=sh.querySelector('.card'); if(c) c.scrollTop=0; }
+    }
+    else { try{ toast('这一篇还在加载，稍等几秒再点'); }catch(_){} }
+    return;
+  }
   const c=e.target.closest('[data-hist-c]');
   if(c){
     const it=histGet(HIST_C)[+c.dataset.histC]; if(!it) return;
@@ -2239,6 +2271,15 @@ document.addEventListener('click',function(e){
   }
 });
 $('#reportBody').addEventListener('click',function(e){
+  const op=e.target.closest('[data-open]');
+  if(op){
+    const id=op.dataset.open;
+    const arr=(typeof window.__CHECK__!=='undefined'?window.__CHECK__:[]);
+    const item=arr.filter(function(x){return String(x.id)===String(id);})[0];
+    const a=item?kbByTitle(item.ref||item.art||''):null;
+    if(a){ closeSheets(); kbOpen(a); const sh=$('#sheetKB'); if(sh){sh.classList.add('on');} }
+    return;
+  }
   const b=e.target.closest('[data-open]'); if(!b) return;
   const id=b.dataset.open;
   const a=(typeof KBDATA!=='undefined'?KBDATA:[]).filter(function(x){return x.s===id;})[0];
