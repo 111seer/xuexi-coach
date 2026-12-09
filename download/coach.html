@@ -1081,7 +1081,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.46';
+const APP_VER='1.3.47';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -3019,9 +3019,12 @@ function kbFormat(t){
   const out = [];
   paras.forEach(function(p){
     if(p.length <= 150){ out.push(p); return; }
-    const ss = p.split(/(?<=[。！？；])/);
+    /* 不用后行断言：iOS 15 及更早的 Safari 不支持 (?<=)，会整段脚本报语法错误 */
+    const ss = (p.match(/[^。！？；]+[。！？；]?/g) || [p]);
     let buf = '';
-    ss.forEach(function(x){
+    ss.forEach(function(raw){
+      const x = String(raw).trim();
+      if(!x) return;
       if((buf + x).length >= 120 && buf){ out.push(buf); buf = x; }
       else buf += x;
     });
