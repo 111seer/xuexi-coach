@@ -971,7 +971,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.40';
+const APP_VER='1.3.41';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1965,6 +1965,56 @@ function kbByTitle(t){
   for(let i=0;i<pool.length;i++){ if(pool[i] && norm(pool[i].t).indexOf(want)>=0) return pool[i]; }
   return null;
 }
+/* 兜底：按卡片上的文字（标题+原文要点）在全文里找最像的一篇，找不到才放弃 */
+function kbFindBest(text){
+  const pool=(typeof KBDATA!=='undefined'&&KBDATA.length)?KBDATA:(window.__KBTEXT__||[]);
+  const s=String(text||'').replace(/\s+/g,'');
+  if(!s||!pool.length) return null;
+  const grams=[];
+  for(let i=0;i+4<=s.length && grams.length<160;i+=2) grams.push(s.substr(i,4));
+  let best=null,bestScore=0;
+  pool.forEach(function(a){
+    if(!a) return;
+    const hay=(String(a.t||'')+' '+(a.k&&a.k.join?a.k.join(' '):'')+' '+String(a.x||'').slice(0,9000)).replace(/\s+/g,'');
+    let n=0; for(let i=0;i<grams.length;i++){ if(hay.indexOf(grams[i])>=0) n++; }
+    if(n>bestScore){ bestScore=n; best=a; }
+  });
+  return (best && bestScore>=5)?best:null;
+}
+function kbOpenArt(a){
+  if(!a) return false;
+  closeSheets(); kbOpen(a);
+  const sh=$('#sheetKB');
+  if(sh){ sh.classList.add('on'); const c=sh.querySelector('.card'); if(c) c.scrollTop=0; }
+  return true;
+}
+var kbPending=null;
+function kbFlushPending(){
+  if(!kbPending) return;
+  const el=kbPending; kbPending=null;
+  if(kbOpenArt(kbResolve(el))) return;
+  try{ kbCat='全部'; kbSub='全部'; kbView='list'; kbRender(); $('#sheetKB').classList.add('on'); }catch(_){}
+}
+/* 一个按钮可能带 data-kbt（篇名）或旧存档里的 data-open（编号）：逐个试，最后一招按卡片文字找 */
+function kbResolve(el){
+  if(!el) return null;
+  const ds=el.dataset||{};
+  if(ds.kbt){ const a=kbByTitle(ds.kbt); if(a) return a; }
+  if(ds.open){
+    const id=ds.open;
+    const arr=(typeof window.__CHECK__!=='undefined'?window.__CHECK__:[]);
+    const item=arr.filter(function(x){return String(x.id)===String(id);})[0];
+    let a=item?kbByTitle(item.t||''):null;
+    if(!a) a=kbByTitle(id);
+    if(!a){
+      const pool=(typeof KBDATA!=='undefined'&&KBDATA.length)?KBDATA:(window.__KBTEXT__||[]);
+      a=pool.filter(function(x){return String(x.s)===String(id);})[0]||null;
+    }
+    if(a) return a;
+  }
+  const card=el.closest('.ritem')||el.parentElement;
+  return kbFindBest(card?card.textContent:'');
+}
 /* 分段适配：低分段别推高分段的篇目，反之亦然 */
 function artFor(map, stage){
   if(!map) return '';
@@ -2082,7 +2132,8 @@ function reportHTML(){
       h+='<div class="ritem"><h4>'+esc(m.x.act||m.x.t)+'</h4>'+
          '<p style="color:var(--dim);font-size:12px">原文：「'+esc(m.x.s)+'」</p>'+
          (m.x.more&&m.x.more.length?('<p><b>同一篇里还讲了：</b>'+m.x.more.map(esc).join('；')+'</p>'):'')+
-         '<button class="btn ghost" data-kbt="'+esc(m.x.t||'')+'" style="margin-top:8px">打开这一篇</button></div>';
+         '<p style="color:var(--dim);font-size:12px">出自：'+esc(m.x.t||'')+'</p>'+
+         '<button class="btn ghost" data-kbt="'+esc(m.x.t||'')+'" data-ck="'+esc(m.x.id||'')+'" style="margin-top:8px">打开这一篇</button></div>';
     });
     h+='<div class="ritem"><p>上面每一条，都是你自己勾了「没做到」的。一次只改一条，七天后再来复查。</p></div>';
   }
@@ -2307,14 +2358,16 @@ document.addEventListener('click',function(e){
     const pane=$('#sheetReport .kbpane'); if(pane) pane.scrollTop=0;
     return;
   }
-  const k=e.target.closest('[data-kbt]');
+  const k=e.target.closest('[data-kbt],[data-open]');
   if(k){
-    const a=kbByTitle(k.dataset.kbt);
-    if(a){
-      closeSheets(); kbOpen(a);
-      const sh=$('#sheetKB'); if(sh){ sh.classList.add('on'); const c=sh.querySelector('.card'); if(c) c.scrollTop=0; }
+    if(kbOpenArt(kbResolve(k))) return;
+    if(!(window.__KBTEXT__&&window.__KBTEXT__.length)){
+      kbPending=k;
+      try{ toast('知识库还在加载，几秒后自动打开'); }catch(_){}
+      return;
     }
-    else { try{ toast('这一篇还在加载，稍等几秒再点'); }catch(_){} }
+    try{ toast('没对上原文，已打开知识库，用标题搜一下'); }catch(_){}
+    try{ kbCat='全部'; kbSub='全部'; kbView='list'; kbRender(); $('#sheetKB').classList.add('on'); }catch(_){}
     return;
   }
   const c=e.target.closest('[data-hist-c]');
@@ -2326,31 +2379,6 @@ document.addEventListener('click',function(e){
     return;
   }
 });
-$('#reportBody').addEventListener('click',function(e){
-  const op=e.target.closest('[data-open]');
-  if(op){
-    const id=op.dataset.open;
-    const arr=(typeof window.__CHECK__!=='undefined'?window.__CHECK__:[]);
-    const item=arr.filter(function(x){return String(x.id)===String(id);})[0];
-    const a=item?kbByTitle(item.t||''):null;
-    if(a){
-      closeSheets(); kbOpen(a);
-      const sh=$('#sheetKB');
-      if(sh){ sh.classList.add('on'); const c=sh.querySelector('.card'); if(c) c.scrollTop=0; }
-    } else {
-      try{ toast('这一篇没找到，可能还在加载'); }catch(_){}
-    }
-    return;
-  }
-  const b=e.target.closest('[data-open]'); if(!b) return;
-  const id=b.dataset.open;
-  const a=(typeof KBDATA!=='undefined'?KBDATA:[]).filter(function(x){return x.s===id;})[0];
-  if(!a) return;
-  $('#sheetReport').classList.remove('on');
-  $('#sheetKB').classList.add('on');
-  kbOpen(a);
-});
-
 // 知识库
 var KBDATA = (typeof window.__KBTEXT__!=='undefined'?window.__KBTEXT__:[]);
 const KB_CATS = ['全部','心态','方法','习惯','规划','误区'];
@@ -2742,6 +2770,7 @@ document.querySelectorAll('.sheet').forEach(function(sh){
     el.src=f;
     el.onload=function(){
       try{ if(window.__KBTEXT__) loadKB(); }catch(e){}
+      try{ kbFlushPending(); }catch(e){}
     };
     document.head.appendChild(el);
   });
