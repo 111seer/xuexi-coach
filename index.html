@@ -305,9 +305,11 @@ input:focus,select:focus{border-color:var(--accent)}
 .m3 em{font-style:normal;font-size:11px;color:#6f7d8f;margin-left:6px}
 .m3:active{background:rgba(90,169,255,.1);color:#fff}
 
-.kbcard{display:flex;flex-direction:column;height:86dvh;max-height:86dvh}
-.kbbody{position:relative;flex:1 1 auto;min-height:0;overflow:hidden}
-.kbpane{position:absolute;inset:0;overflow-y:auto;padding-right:2px;
+.kbcard{display:flex;flex-direction:column;height:86vh;max-height:86vh}
+@supports (height:100dvh){.kbcard{height:86dvh;max-height:86dvh}}
+.kbbody{position:relative;flex:1 1 auto;min-height:60vh;overflow:hidden}
+@supports (height:100dvh){.kbbody{min-height:0}}
+.kbpane{position:absolute;top:0;left:0;right:0;bottom:0;min-height:40vh;overflow-y:auto;padding-right:2px;
   opacity:0;pointer-events:none;visibility:hidden}
 .kbpane.show{opacity:1;pointer-events:auto;visibility:visible}
 .kbrow{padding:13px 0;border-bottom:1px solid rgba(255,255,255,.05)}
@@ -964,7 +966,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.31';
+const APP_VER='1.3.33';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1683,6 +1685,47 @@ const DIAG = [
   o:[['从不',0],['偶尔',1],['固定会',2]]},
  {sec:'规划', id:'exam_plan', q:'你知道离考试还剩多少天吗', dim:'exec',
   o:[['不知道',0],['大概知道',1],['清楚，而且按天在算',2]]},
+ // —— 补充第二轮：更贴近日常操作 ——
+ {sec:'执行', id:'redo_time', q:'每周有没有固定重做错题的时间', dim:'exec',
+  o:[['没有',0],['想起来才做',1],['每周固定',2]]},
+ {sec:'执行', id:'focus_len', q:'一次坐下来，能连续专注多久不看手机', dim:'exec',
+  o:[['不到 20 分钟',0],['20–40 分钟',1],['40 分钟以上',2]]},
+ {sec:'执行', id:'preview', q:'上课前会不会先看一遍要讲的内容', dim:'exec',
+  o:[['从不',0],['偶尔',1],['固定预习',2]]},
+ {sec:'执行', id:'mark', q:'做完卷子你会不会对答案并标出错因', dim:'exec',
+  o:[['不对答案',0],['对答案但不标',1],['对答案并标错因',2]]},
+ {sec:'方法', id:'link', q:'学新知识时，你会不会想它和以前学的哪块有关', dim:'method',
+  o:[['不想，记住就行',0],['偶尔会',1],['固定去找联系',2]]},
+ {sec:'方法', id:'twoway', q:'同一道题，你会不会用两种方法解一遍', dim:'method',
+  o:[['不会',0],['偶尔',1],['经常',2]]},
+ {sec:'方法', id:'order', q:'复习一科时，你是先看书还是先做题', dim:'method',
+  o:[['先看书，看完再做题',0],['先做题，不会再回去看',2],['看情况，没定',1]]},
+ {sec:'方法', id:'errtype', q:'错题本上你会不会标错因（概念/计算/审题/时间）', dim:'method',
+  o:[['不标',0],['只写错哪道',1],['按错因分类',2]]},
+ {sec:'方法', id:'readfirst', q:'做阅读题时，你会不会先看题干再读文章', dim:'method',
+  o:[['不会，从头读到尾',0],['有时',1],['固定先看题干',2]]},
+ {sec:'习惯', id:'start_at', q:'每天开始学习的时间固定吗', dim:'habit',
+  o:[['不固定',0],['大致固定',1],['固定',2]]},
+ {sec:'习惯', id:'music', q:'学习时听什么', dim:'habit',
+  o:[['安静',2],['纯音乐',1],['带歌词的歌',0]]},
+ {sec:'习惯', id:'notify', q:'学的时候手机通知是什么状态', dim:'habit',
+  o:[['开着，会响',0],['静音但会看',1],['全部关闭',2]]},
+ {sec:'心态', id:'stuck', q:'考试里被一道题卡住，会影响后面的题吗', dim:'mind',
+  o:[['经常崩掉后面',0],['有时会',1],['很少',2]]},
+ {sec:'心态', id:'newbook', q:'考前一周你会不会换新资料或新方法', dim:'mind',
+  o:[['会，看到新的就想试',0],['偶尔',1],['不会，按原计划',2]]},
+ {sec:'心态', id:'keycheck', q:'考完会不会立刻对答案', dim:'mind',
+  o:[['马上对，对完很难受',0],['只对大概',1],['不对，专心下一科',2]]},
+ {sec:'规划', id:'goal_sub', q:'你知道自己每一科的目标分吗', dim:'exec',
+  o:[['不知道',0],['只有总分目标',1],['每科都有',2]]},
+ {sec:'规划', id:'weak_slot', q:'一周里有没有留给弱科的固定时段', dim:'exec',
+  o:[['没有',0],['有但不固定',1],['固定',2]]},
+ {sec:'现状', id:'fulltime', q:'你做整套卷时，时长是否和考试完全一致', dim:null,
+  o:[['随便做，没计时',0],['大致计时',1],['和考试完全一样',2]]},
+ {sec:'现状', id:'books_now', q:'现在同时在用几本资料', dim:null,
+  o:[['三本以上',0],['两本',1],['一本写透',2]]},
+ {sec:'现状', id:'wrong_last', q:'错题本或笔记最近一次翻开是什么时候', dim:null,
+  o:[['一个月前',0],['一周内',1],['昨天/今天',2]]},
 ];
 
 let diagAns = {};
@@ -2522,6 +2565,14 @@ $('#kbToggle').onclick=()=>{
   $('#kbToggle').textContent = on?'收起全文':'展开全文';
 };
 $('#kbBack').onclick=()=>{
+  // 兜底：列表没渲染出来时给出提示，而不是一片黑
+  try{
+    const lb=$('#kbList');
+    if(kbView!=='map' && lb && !lb.children.length){
+      lb.innerHTML='<p class="note" style="padding:22px 4px;line-height:1.9">'+
+        (window.__KBTEXT__?'这个分类下暂时没有内容，换个分类看看。':'资料还在加载，稍等几秒再点一次。')+'</p>';
+    }
+  }catch(e){}
   kbPane(kbView==='map'?'kbMap':'kbList');
   $('#kbTitle').textContent = kbCat==='全部'?'知识库':kbCat;
   const seg=$('#kbViewSeg'); if(seg) seg.style.display='';
@@ -2539,7 +2590,7 @@ let FAQ_POOL=[];
 /* 手工 67 条 + 从 119 篇要点摊出来的条目，合起来去重 */
 function faqLoad(){
   faqSync();
-  const auto=(window.__FAQ_AUTO__||[]);
+  const auto=(window.__FAQ_AUTO__||[]).concat(window.__FAQ_MORE__||[]);
   const seen={}, out=[];
   FAQS.concat(auto).forEach(function(f){
     const k=String(f.q||'').replace(/\s+/g,'').slice(0,14);
@@ -2659,7 +2710,7 @@ document.querySelectorAll('.sheet').forEach(function(sh){
 (function(){
   try{ if(location.protocol==='https:'||location.protocol==='http:'){ navigator.serviceWorker.register('./sw.js').catch(function(){}); } }catch(e){}
   try{ boot(); }catch(e){}
-  var files=['kbtext.js','faqdata.js','faqauto.js','cards.js','findsrc.js','kb_checklist.js','plan_detail.js','kbdata.js'];
+  var files=['kbtext.js','faqdata.js','faqauto.js','faqmore.js','cards.js','findsrc.js','kb_checklist.js','plan_detail.js','kbdata.js'];
   files.forEach(function(f){
     var el=document.createElement('script');
     el.src=f;
