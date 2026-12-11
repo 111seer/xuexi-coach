@@ -1326,7 +1326,7 @@ function openPlanKB(slug){
 }
 function planMapOpen(){
   renderPlanMap();
-  closeSheets(); $('#sheetPlanMap').classList.add('on');
+  sheetOpen('sheetPlanMap');
   const pane=document.getElementById('planMapBody'); if(pane) pane.scrollTop=0;
 }
 function showPlanTextAt(anchor){
@@ -1339,7 +1339,7 @@ function showPlanTextAt(anchor){
     }).join('');
     body.dataset.built='1';
   }
-  closeSheets(); $('#sheetPlanText').classList.add('on');
+  sheetOpen('sheetPlanText');
   if(!body) return;
   body.scrollTop=0;
   if(!anchor) return;
@@ -1358,7 +1358,7 @@ function showPlanTextAt(anchor){
 }
 function bindPlan(){
   const openPlan=function(){
-    renderPlan(); closeSheets(); $('#sheetPlan').classList.add('on');
+    renderPlan(); sheetOpen('sheetPlan');
     const c=$('#sheetPlan .card'); if(c) c.scrollTop=0;
   };
   const tp=document.getElementById('btnPlan');
@@ -1372,7 +1372,7 @@ function bindPlan(){
     const i=p.main.indexOf(sub);
     if(i>=0){ p.main.splice(i,1); }
     else{
-      if(p.main.length>=2) p.main.shift();
+      if(p.main.length>=2){ toast('主攻最多 2 科，先取消一个再选'); return; }
       p.main.push(sub);
     }
     planSave(p); renderPlan();
@@ -1397,13 +1397,13 @@ function bindPlan(){
   const sv=document.getElementById('savePlan');
   if(sv) sv.onclick=function(){ planSave(planGet()); toast('已保存'); closeSheets(); };
   const cl=document.getElementById('closePlan');
-  if(cl) cl.onclick=function(){ $('#sheetPlan').classList.remove('on'); };
+  if(cl) cl.onclick=function(){ sheetClose('sheetPlan'); };
 
   document.querySelectorAll('[data-openmap]').forEach(function(b){
     b.onclick=function(){ planMapOpen(); };
   });
   const cm=document.getElementById('closePlanMap');
-  if(cm) cm.onclick=function(){ $('#sheetPlanMap').classList.remove('on'); };
+  if(cm) cm.onclick=function(){ sheetClose('sheetPlanMap'); };
   const mt=document.getElementById('mapToText');
   if(mt) mt.onclick=function(){ showPlanTextAt(''); };
   const mb=document.getElementById('planMapBody');
@@ -1422,7 +1422,7 @@ function bindPlan(){
   const ot=document.getElementById('openPlanText');
   if(ot) ot.onclick=function(){ showPlanTextAt(''); };
   const ct=document.getElementById('closePlanText');
-  if(ct) ct.onclick=function(){ $('#sheetPlanText').classList.remove('on'); };
+  if(ct) ct.onclick=function(){ sheetClose('sheetPlanText'); };
   refreshPlanHome();
 }
 function bindTry(){document.querySelectorAll('.try button').forEach(b=>b.onclick=()=>{input.value=b.dataset.q;go()})}
@@ -1714,7 +1714,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.77';
+const APP_VER='1.3.78';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -2725,9 +2725,9 @@ input.addEventListener('keydown',e=>{
 });
 send.onclick=go;
 
-$('#btnCfg').onclick=()=>{closeSheets();$('#sheetCfg').classList.add('on');fillCfg();loadKB();try{paintPrec();}catch(e){}};
-$('#closeCfg').onclick=()=>$('#sheetCfg').classList.remove('on');
-$('#openSupport').onclick=()=>{closeSheets();$('#sheetSup').classList.add('on');};
+$('#btnCfg').onclick=()=>{sheetOpen('sheetCfg');fillCfg();loadKB();try{paintPrec();}catch(e){}};
+$('#closeCfg').onclick=function(){sheetClose('sheetCfg');};
+$('#openSupport').onclick=()=>{sheetOpen('sheetSup');};
 document.addEventListener('click',function(e){
   if(e.target.closest && e.target.closest('#supLink')){
     closeSheets(); $('#sheetSup').classList.add('on');
@@ -2755,7 +2755,26 @@ $('#kbViewSeg').addEventListener('click',e=>{
 });
 
 
-function closeSheets(){document.querySelectorAll('.sheet').forEach(function(s){s.classList.remove('on')});}
+var SHEET_STACK=[];
+function closeSheets(){document.querySelectorAll('.sheet').forEach(function(s){s.classList.remove('on')});SHEET_STACK=[];}
+// 打开弹层：记住从哪个弹层进来的，关掉时能退回去
+function sheetOpen(id){
+  var cur=document.querySelector('.sheet.on');
+  var prev=(cur&&cur.id!==id)?cur.id:null;
+  var keep=cur?SHEET_STACK.slice():[];   // 从弹层里继续往下开时，保留更深的来路
+  closeSheets();
+  SHEET_STACK=keep;
+  if(prev && SHEET_STACK[SHEET_STACK.length-1]!==prev) SHEET_STACK.push(prev);
+  var el=document.getElementById(id); if(el) el.classList.add('on');
+}
+// 关闭弹层：有上一级就退回上一级，没有就回首页
+function sheetClose(id){
+  var el=document.getElementById(id); if(el) el.classList.remove('on');
+  while(SHEET_STACK.length){
+    var prev=SHEET_STACK.pop(); var p=document.getElementById(prev);
+    if(p){ p.classList.add('on'); return; }
+  }
+}
 // ================= 学习诊断问卷 v2：29 题，全部问可核对的事实 =================
 // 每题选项都带 level(0差 1中 2好) 和 维度，用来算分，而不是凭感觉
 const DIAG = [
@@ -3187,9 +3206,9 @@ function kbFindBest(text){
 }
 function kbOpenArt(a){
   if(!a) return false;
-  closeSheets(); kbOpen(a);
+  sheetOpen('sheetKB'); kbOpen(a);
   const sh=$('#sheetKB');
-  if(sh){ sh.classList.add('on'); const c=sh.querySelector('.card'); if(c) c.scrollTop=0; }
+  if(sh){ const c=sh.querySelector('.card'); if(c) c.scrollTop=0; }
   return true;
 }
 function bandChips(active){
@@ -3219,7 +3238,7 @@ function openBand(k){
   }
   const body=$('#bandBody'); if(body) body.innerHTML=mdSubj(sec.md);
   bandChips(sec.k);
-  closeSheets(); $('#sheetBand').classList.add('on');
+  sheetOpen('sheetBand');
   const c=$('#sheetBand .card'); if(c) c.scrollTop=0;
   const pane=$('#bandBody'); if(pane) pane.scrollTop=0;
 }
@@ -3318,7 +3337,7 @@ function openSubj(k){
   if(intro) intro.textContent=(k==='s0'?(d.intro||''):'')||'原文全文，未删节。';
   const body=$('#subjBody'); if(body) body.innerHTML=mdSubj(sec.md);
   paintSubjChips(sec.k);
-  closeSheets(); $('#sheetSubj').classList.add('on');
+  sheetOpen('sheetSubj');
   const c=$('#sheetSubj .card'); if(c) c.scrollTop=0;
   const pane=$('#subjBody'); if(pane) pane.scrollTop=0;
 }
@@ -3600,7 +3619,7 @@ function renderHist(kind){
 }
 function openHist(kind){
   closeSheets(); renderHist(kind); histCounts();
-  $('#sheetHist').classList.add('on');
+  sheetOpen('sheetHist');
   const c=$('#sheetHist .card'); if(c) c.scrollTop=0;
 }
 
@@ -3855,9 +3874,9 @@ $('#openDiag').onclick=function(){
        diagAns = (dft && typeof dft==='object') ? dft : {}; }catch(e){ diagAns={}; }
   if(!Object.keys(diagAns).length){ chkAns={}; }
   renderDiag();closeSheets();
-  $('#sheetDiag').classList.add('on');const c=$('#sheetDiag .card');if(c)c.scrollTop=0;
+  sheetOpen('sheetDiag');const c=$('#sheetDiag .card');if(c)c.scrollTop=0;
   try{ bandLiveText(); }catch(e){}};
-$('#closeDiag').onclick=function(){$('#sheetDiag').classList.remove('on');};
+$('#closeDiag').onclick=function(){sheetClose('sheetDiag');};
 $('#diagBody').addEventListener('input',function(e){
   const inp=e.target.closest('input[data-sc],input[data-sct]');
   if(!inp) return;
@@ -3914,17 +3933,17 @@ $('#diagSubmit').onclick=function(){
   $('#reportBody').innerHTML=reportHTML();
   saveDiag();
   $('#sheetDiag').classList.remove('on');
-  $('#sheetReport').classList.add('on');
+  sheetOpen('sheetReport');
   const c=$('#sheetReport .card'); if(c) c.scrollTop=0;
   const pane=$('#sheetReport .kbpane'); if(pane) pane.scrollTop=0;
 };
-$('#closeReport').onclick=function(){$('#sheetReport').classList.remove('on');};
+$('#closeReport').onclick=function(){sheetClose('sheetReport');};
 $('#btnConv').onclick=function(){
   renderConvList();
   closeSheets();
-  $('#sheetConv').classList.add('on');
+  sheetOpen('sheetConv');
 };
-$('#closeConv').onclick=function(){ $('#sheetConv').classList.remove('on'); };
+$('#closeConv').onclick=function(){sheetClose('sheetConv');};
 $('#convNew').onclick=function(){ convNew(); };
 $('#convSearch').addEventListener('input',function(){ renderConvList(); });
 $('#convList').addEventListener('click',function(e){
@@ -3940,7 +3959,7 @@ $('#clearChat').onclick=function(){
 };
 $('#openHistD').onclick=function(){ openHist('d'); };
 $('#openHistC').onclick=function(){ openHist('c'); };
-$('#closeHist').onclick=function(){ $('#sheetHist').classList.remove('on'); };
+$('#closeHist').onclick=function(){sheetClose('sheetHist');};
 $('#histClear').onclick=function(){
   const kind=($('#histTitle').textContent.indexOf('诊断')>=0)?'d':'c';
   try{ localStorage.removeItem(kind==='d'?HIST_D:HIST_C); }catch(e){}
@@ -4175,12 +4194,12 @@ function kbOpen(a){
   kbPane('kbRead');
 }
 $('#btnSubjAll').onclick=function(){ openSubj('s0'); };
-$('#closeBand').onclick=function(){ $('#sheetBand').classList.remove('on'); };
+$('#closeBand').onclick=function(){sheetClose('sheetBand');};
 $('#bandChips').addEventListener('click',function(e){
   const b=e.target.closest('[data-band]'); if(!b) return;
   openBand(b.dataset.band);
 });
-$('#closeSubj').onclick=function(){ $('#sheetSubj').classList.remove('on'); };
+$('#closeSubj').onclick=function(){sheetClose('sheetSubj');};
 $('#subjChips').addEventListener('click',function(e){
   const b=e.target.closest('[data-subj]'); if(!b) return;
   openSubj(b.dataset.subj);
@@ -4195,7 +4214,7 @@ $('#btnKB').onclick=()=>{
   $('#sheetKB').classList.add('on');
   const c=$('#sheetKB .card'); if(c) c.scrollTop=0;
 };
-$('#closeKB').onclick=()=>$('#sheetKB').classList.remove('on');
+$('#closeKB').onclick=function(){sheetClose('sheetKB');};
 $('#kbChips').addEventListener('click',e=>{
   const b=e.target.closest('.chip'); if(!b) return;
   if(b.dataset.p){ kbProb=b.dataset.p; }
@@ -4290,9 +4309,9 @@ function faqListRender(){
   $('#faqList').style.display='';
   $('#faqDetail').style.display='none';
 }
-$('#btnFaq').onclick=()=>{closeSheets();faqListRender();$('#sheetFaq').classList.add('on');
+$('#btnFaq').onclick=()=>{sheetOpen('sheetFaq');faqListRender();
   $('#sheetFaq .card').scrollTop=0};
-$('#closeFaq').onclick=()=>$('#sheetFaq').classList.remove('on');
+$('#closeFaq').onclick=function(){sheetClose('sheetFaq');};
 $('#faqRefresh').onclick=faqListRender;
 $('#faqBack').onclick=()=>{$('#faqTitle').textContent='常见疑问';
   $('#faqDetail').style.display='none';
@@ -4390,11 +4409,11 @@ document.querySelectorAll('.sheet').forEach(function(sh){
         var fd = document.querySelector('#faqDetail');
         if (fd && fd.style.display!=='none') { document.querySelector('#faqBack').onclick(); return; }
       }
-      sh.classList.remove('on');
+      sheetClose(sh.id);
     };
     card.appendChild(b);
   }
-  sh.addEventListener('click', function(e){ if (e.target === sh) sh.classList.remove('on'); });
+  sh.addEventListener('click', function(e){ if (e.target === sh) sheetClose(sh.id); });
 });
 
 // 先出界面，知识库和检索随后到（不阻塞首屏）
