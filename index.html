@@ -185,6 +185,12 @@ input:focus,select:focus{border-color:var(--accent)}
 #bandChips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 #bandChips .chip{font-size:12.5px;padding:6px 11px;border-radius:999px;background:var(--panel2);color:var(--mid);border:1px solid transparent}
 #bandChips .chip.on{background:rgba(201,169,97,.16);color:#e8ddc6;border-color:rgba(201,169,97,.45)}
+.hl{background:rgba(236,205,110,.26);color:#fdf3d6;border-radius:3px;padding:0 2px;
+  box-shadow:inset 0 -1px 0 rgba(236,205,110,.55)}
+.artlink{display:inline-block;margin:6px 8px 0 0;padding:8px 12px;border-radius:10px;
+  border:1px solid rgba(201,169,97,.35);background:rgba(201,169,97,.10);
+  color:#ecdfbf;font-size:12.5px;font-family:inherit;cursor:pointer;line-height:1.3}
+.artlink:active{background:rgba(201,169,97,.22)}
 .relbox{margin:6px 0 2px 10px;padding:10px 12px;border-radius:12px;background:var(--panel2);
   border:1px solid rgba(201,169,97,.18);max-width:96%}
 .relhd{font-size:11.5px;color:var(--gold);letter-spacing:.4px;margin-bottom:8px}
@@ -868,9 +874,15 @@ function el(tag,cls,html){const e=document.createElement(tag);if(cls)e.className
 
 function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
 function md(s){
-  // 极简：段落 + 粗体 + 列表
+  // 极简：段落 + 粗体 + 列表 + 核心句标黄 + 文章链接
   let h=esc(s);
   h=h.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+  // [[句子]] → 标黄
+  h=h.replace(/\[\[([\s\S]{1,300}?)\]\]/g,'<span class="hl">$1</span>');
+  // <<ART:篇名>> → 打开全文的快捷链接
+  h=h.replace(/&lt;&lt;ART:([\s\S]{1,80}?)&gt;&gt;/g,function(_,t){
+    return '<button class="artlink" data-art="'+t+'">'+t+' →</button>';
+  });
   h=h.split(/\n{2,}/).map(p=>{
     if(/^\s*(\d+[\.、]|[-•])\s/m.test(p)){
       const items=p.split('\n').filter(x=>x.trim()).map(x=>'<p>'+x.replace(/^\s*/,'')+'</p>').join('');
@@ -945,24 +957,13 @@ function render(){
     const b=el('div','bub');
     if(m.role==='user')b.textContent=m.content; else b.innerHTML=md(m.content||'');
     w.appendChild(b);
-    if(m.rel&&m.rel.length){
-      const box=el('div','relbox');
-      box.innerHTML='<div class="relhd">这一篇最对症，点开就能读</div>'+m.rel.map((t,ri)=>{
-        const a=(typeof kbByTitle==='function')?kbByTitle(t):null;
-        const sub=(a&&a.p)?String(a.p).slice(0,46):'';
-        return '<button class="relitem" data-m="'+mi+'" data-r="'+ri+'">'+esc(t)+
-               (sub?'<em>'+esc(sub)+'</em>':'')+'</button>';
-      }).join('');
-      w.appendChild(box);
-    }
     chat.appendChild(w);
   });
   chat.scrollTop=chat.scrollHeight;
 }
 chat.addEventListener('click',function(e){
-  const b=e.target.closest('[data-m]'); if(!b) return;
-  const m=msgs[+b.dataset.m]; if(!m||!m.rel) return;
-  const t=m.rel[+b.dataset.r]; if(!t) return;
+  const b=e.target.closest('[data-art]'); if(!b) return;
+  const t=b.dataset.art; if(!t) return;
   const a=(typeof kbByTitle==='function')?kbByTitle(t):null;
   if(a){ try{ kbOpenArt(a); }catch(_){} }
   else { try{ toast('这篇还在加载，稍等几秒再点'); }catch(_){} }
@@ -1256,7 +1257,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.50';
+const APP_VER='1.3.51';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1607,6 +1608,94 @@ function withTimeout(p, ms, msg){
     p.then(v=>{clearTimeout(t);resolve(v)}, e=>{clearTimeout(t);reject(e)});
   });
 }
+/* ================= 回答 = 原文段落 + 一句小结 ================= */
+function trimTo(s,n){
+  s=String(s||'').trim();
+  if(s.length<=n) return s;
+  const cut=s.slice(0,n);
+  const p=Math.max(cut.lastIndexOf('。'),cut.lastIndexOf('！'),cut.lastIndexOf('？'),cut.lastIndexOf('\n'));
+  return (p>n*0.55?cut.slice(0,p+1):cut).trim()+'……';
+}
+/* 按篇归并：同一篇的两段接起来，最多 4 篇 */
+function selectExcerpts(cands,maxArts){
+  const order=[], byArt={};
+  (cands||[]).forEach(function(c){
+    if(!c||!c.a) return;
+    if(!byArt[c.a]){ byArt[c.a]=[]; order.push(c.a); }
+    byArt[c.a].push(c);
+  });
+  const out=[];
+  order.slice(0,maxArts).forEach(function(a){
+    const list=byArt[a].slice().sort(function(x,y){ return (+x.i||0)-(+y.i||0); });
+    let text='';
+    list.slice(0,2).forEach(function(c){
+      const t=String(c.t||'').trim();
+      if(t && text.indexOf(t)<0) text+=(text?'\n\n':'')+t;
+    });
+    text=trimTo(text,1500);
+    if(text) out.push({a:a,text:text});
+  });
+  return out;
+}
+/* 从一段原文里挑最核心的一句（动作/数字/判断标准），标黄 */
+const CORE_KW=['第一步','先','必须','不要','别','每天','每周','一直','分钟','小时','道题','标准','判断','原则','删掉','停','换成','固定','只做','做完','自查','%','分','遍','遍','周','天'];
+function coreSentence(t){
+  const sents=String(t||'').match(/[^。！？；]+[。！？；]?/g)||[];
+  let best='', bestScore=-1, fallback='';
+  sents.forEach(function(x){
+    const t2=x.trim();
+    if(t2.length<12||t2.length>150) return;
+    if(!fallback && t2.length>=20) fallback=t2;
+    let sc=0;
+    CORE_KW.forEach(function(k){ if(t2.indexOf(k)>=0) sc++; });
+    if(/\d/.test(t2)) sc+=2;
+    if(/(分钟|小时|天|周|分|遍|道)/.test(t2)) sc+=1;
+    if(sc>bestScore){ bestScore=sc; best=t2; }
+  });
+  if(bestScore>=1 && best) return best;
+  return fallback;
+}
+function highlightCore(text){
+  const t=String(text||'');
+  const core=coreSentence(t);
+  if(!core) return t;
+  const i=t.indexOf(core);
+  if(i<0) return t;
+  return t.slice(0,i)+'[['+core+']]'+t.slice(i+core.length);
+}
+function composeAnswer(picks,summary){
+  if(!picks.length) return '这一块资料里没讲到。换个说法再问一次，或者点左上角进知识库按主题翻。';
+  const parts=picks.map(function(p){
+    return '**《'+p.a+'》**\n\n'+highlightCore(p.text);
+  });
+  if(summary) parts.push('---\n\n**小结：**'+summary);
+  const links=picks.map(function(p){ return '<<ART:'+p.a+'>>'; }).join('\n');
+  if(links) parts.push('**原文在这里，点开就能读全文：**\n\n'+links);
+  return parts.join('\n\n');
+}
+function ruleSummary(picks){
+  if(!picks.length) return '';
+  const a=picks[0].a;
+  const art=(typeof kbByTitle==='function')?kbByTitle(a):null;
+  let prob=(art&&art.p)||'';
+  prob=String(prob).replace(/^这篇解决的是：/,'').replace(/^这篇说的是：/,'');
+  let s='上面这几段是原文里最对症的部分';
+  if(prob) s+='，第一篇讲的是'+prob.replace(/[。；]$/,'');
+  s+='。今天先按第一篇的第一条动作做，做完再回来看第二篇。';
+  return s;
+}
+/* 有 Key 时：只写 3 句以内的小结，不改原文 */
+async function quickSummary(q,picks){
+  if(!picks.length) return '';
+  const ctx=picks.map(function(p){ return '《'+p.a+'》\n'+String(p.text).slice(0,900); }).join('\n\n');
+  const p='下面是从学习资料里摘的原文，和学生的提问。\n'+
+          '用 3 句以内写一个小结：这几段共同指向哪一件事，他今天先做什么、做到什么算到位。\n'+
+          '不要复述原文，不要引用篇名，不要开场白，不要鼓励，不要用“首先其次”。\n\n'+
+          '提问：'+q+'\n\n原文：\n'+ctx;
+  try{ const t=await xhrOnce([{role:'user',content:p}],240,0.3); return String(t||'').trim(); }
+  catch(e){ return ''; }
+}
+
 async function go(){
   const text=input.value.trim();
   if(busy && Date.now()-(window.__busyAt||0)>90000){ busy=false; send.disabled=false; }  // 卡死自愈
@@ -1627,14 +1716,8 @@ async function go(){
         model:($('#model').value||'').trim()||'deepseek-chat'});
     setCfg(c);
   }
-  if(!c.api_key || !c.base_url){
-    fillCfg();
-    $('#baseUrl').value=c.base_url||'https://api.deepseek.com/v1';
-    $('#model').value=c.model||'deepseek-chat';
-    $('#sheetCfg').classList.add('on');
-    toast('先把 API Key 填上，点底部「保存」');
-    return;
-  }
+  const hasKey=!!(c.api_key && c.base_url);
+
   busy=true;window.__busyAt=Date.now();send.disabled=true;
   input.value='';input.style.height='auto';
   msgs.push({role:'user',content:text});
@@ -1643,103 +1726,41 @@ async function go(){
   const b=bubble();
   let acc='';
   try{
-    // 精准检索链路：改写 → 多路召回 → 重排 → 带出处生成 → 自检
-    const precise = (cfg().precise!==false);
-    let built;
-    if(precise){
-      b.innerHTML='<span class="typing"><i></i><i></i><i></i></span><span class="finding"> 正在检索资料…</span>';
-      const prevCtx=msgs.slice(0,-1).filter(function(m){return m.role==='user';}).slice(-2)
-                       .map(function(m){return m.content;}).join(' ｜ ');
-      let qs=[text];
-      try{ qs=await rewriteQueries(prevCtx?('上一轮在问：'+prevCtx+'　现在追问：'+text):text); }catch(e){ qs=[text]; }
-      if(prevCtx) qs.push(prevCtx);
-      let cands=[];
-      try{ cands=searchMulti(qs); }catch(e){ cands=[]; }
-      let top=cands;
-      try{ top=await rerankCands(text,cands); }catch(e){ top=cands.slice(0,3); }
-      window.__PICKS__=top;
-      window.__LASTCTX__=top.map(c=>(c.a?'《'+c.a+'》':'')+String(c.t||'')).join('\n');
-      built=buildMessages(text,top);
+    b.innerHTML='<span class="finding">正在从三十七万字里找最对症的原文…</span>';
+    const prevCtx=msgs.slice(0,-1).filter(function(m){return m.role==='user';}).slice(-2)
+                     .map(function(m){return m.content;}).join(' ｜ ');
+    let qs=[text];
+    if(hasKey){
+      try{ qs=await rewriteQueries(prevCtx?('上一轮在问：'+prevCtx+'　现在追问：'+text):text); }
+      catch(e){ qs=[text]; }
+    }
+    if(prevCtx) qs.push(prevCtx);
+    let cands=[];
+    try{ cands=searchMulti(qs); }catch(e){ cands=[]; }
+    let top=cands;
+    if(hasKey && cands.length>4){
+      try{ top=await rerankCands(text,cands); }catch(e){ top=cands.slice(0,8); }
     }else{
-      built=buildMessages(text, []);
+      top=cands.slice(0,8);
     }
-    const onD=t=>{acc+=t; b.innerHTML=md(acc); chat.scrollTop=chat.scrollHeight;};
-    if(STANDALONE) await withTimeout(streamXHR(c, built.messages, onD), 70000, '等了 70 秒还没回应，检查一下网络或 Key');
-    else await withTimeout(streamChat(c, built.messages, onD), 70000, '等了 70 秒还没回应，检查一下网络或 Key');
-    // 自检：标出没有依据的句子
-    if(precise && window.__LASTCTX__ && acc.length>60){
-      try{
-        // 自检只看正文，不看“怎么判断做到”这类自拟的检验句（否则每次都误报）
-        let chkBody=acc;
-        const cutAt=Math.max(acc.lastIndexOf('怎么判断'), acc.lastIndexOf('怎么算做到'), acc.lastIndexOf('判断做到没有'));
-        if(cutAt>60) chkBody=acc.slice(0,cutAt);
-        const chk=await checkAnswer(window.__LASTCTX__, chkBody);
-        const bad=(chk||'').split('\n').map(x=>x.replace(/^[-•*\s]+/,'').trim())
-                    .filter(x=>x && !/^OK$/i.test(x) && x.length>6);
-        // 只在后台留痕，不往回答里塞这句（诊断类判断本来就不该有原文出处）
-        window.__CHECK_BAD__=bad.slice(0,3);
-      }catch(e){}
-    }
+    window.__PICKS__=top;
+    const picks=selectExcerpts(top,4);
+    let summary='';
+    if(hasKey){ try{ summary=await quickSummary(text,picks); }catch(e){} }
+    if(!summary || summary.length<8) summary=ruleSummary(picks);
+    acc=composeAnswer(picks,summary)+
+      (hasKey?'':'\n\n（没填 API Key，小结是按原文规则给的；填上 Key 后小结会更贴你的情况）');
+    b.innerHTML=md(acc);
+    chat.scrollTop=chat.scrollHeight;
   }catch(e){
-    acc+='\n\n⚠️ 连接失败：'+(e&&e.message?e.message:e);
+    acc='⚠️ 出错了：'+(e&&e.message?e.message:e);
     b.innerHTML=md(acc);
     if(!input.value.trim()){ input.value=text; try{input.style.height='auto'}catch(_){} }
   }
-  // 反照抄检查：和检索到的原文连续重合太长，就让它用自己的话重写一遍
-  try{
-    const ctx=String(window.__LASTCTX__||'');
-    if(ctx && acc && acc.length>80){
-      let dup=0;
-      for(let i=0;i+20<=acc.length;i+=5){ if(ctx.indexOf(acc.slice(i,i+20))>=0){ dup++; break; } }
-      if(dup){
-        const again=await xhrOnce([{role:'user',content:
-          '把下面这段回答用你自己的话重写一遍，保持结论和动作不变，\n'+
-          '但不要出现与原始材料相同的句子（连续 20 字以上不允许重复），\n'+
-          '语气仍然像学长，300 字内，不要加开场白。\n\n'+acc}],500,0.4);
-        if(again && again.trim().length>60) acc=again.trim();
-      }
-    }
-  }catch(e){}
-
-  // 按五条标准自评；有低分就带着“最差那条”重写一次
-  try{
-    const sc=await scoreAnswer(text, acc);
-    window.__SCORE__=sc;
-    const dims=sc.dims||{};
-    const low=Object.keys(dims).filter(function(k){ return +dims[k]<4; });
-    if(low.length){
-      const rw=await xhrOnce([{role:'user',content:
-        '下面这段回答在「'+low.join('、')+'」上不够好。\n'+
-        RUBRIC+'\n\n请重写这段回答：保留正确的结论和资料依据，'+
-        '把不合格的那几条补上（定性一句话、取舍说清为什么不选另一条、动作带数字、给当天自查标准、删掉所有玄学和绝对化说法）。\n'+
-        '300 字内，不要开场白，不要加“以下是重写”。\n\n'+acc}],600,0.4);
-      if(rw && rw.trim().length>60){ acc=rw.trim(); window.__REWRITTEN__=low; }
-    }
-  }catch(e){}
-
-  // CoVe：逐条核对关键断言，资料不支持的就改掉（情绪类回答不跑，免得吹毛求疵）
-  const emoLv=(window.__EMO__||{}).level||0;
-  try{
-    if(emoLv<2){
-      const claims=await coveCheck(acc, window.__LASTCTX__);
-      window.__COVE__=claims;
-      const bad=(claims||[]).filter(function(c){ return c.v==='不支持'; });
-      if(bad.length){
-        const rw=await xhrOnce([{role:'user',content:
-          '下面这段回答里有几句资料并不支持。请只做最小修改：删掉或改成资料能支持的说法，其余保持原样。\n'+
-          '有问题的句子：\n'+bad.map(function(c){ return '- '+c.claim+(c.why?('（'+c.why+'）'):''); }).join('\n')+
-          '\n\n原回答：\n'+acc+'\n\n直接输出修改后的完整回答，300 字内，不要说明。'}],600,0.3);
-        if(rw && rw.trim().length>60){ acc=rw.trim(); window.__COVE_FIX__=bad.length; }
-      }
-    }
-  }catch(e){}
-
-  const emo=window.__EMO__||{level:0};
-  if(emo.level===3) acc+=CRISIS_FOOT;
-  // 匹配最对症的文章：先取检索命中的篇，不够再用 BM25 补
+  // 匹配最对症的文章：点开就能读全文
   let rel=[];
   try{
-    (window.__PICKS__||[]).forEach(function(c){ if(c&&c.a&&rel.indexOf(c.a)<0) rel.push(c.a); });
+    (window.__PICKS__||[]).forEach(function(x){ if(x&&x.a&&rel.indexOf(x.a)<0) rel.push(x.a); });
     if(rel.length<2&&typeof bm25==='function'){
       (bm25(text,6)||[]).forEach(function(h){ if(h.c&&h.c.a&&rel.indexOf(h.c.a)<0) rel.push(h.c.a); });
     }
