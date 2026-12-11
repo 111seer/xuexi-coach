@@ -187,10 +187,39 @@ input:focus,select:focus{border-color:var(--accent)}
 #bandChips .chip.on{background:rgba(201,169,97,.16);color:#e8ddc6;border-color:rgba(201,169,97,.45)}
 .hl{background:rgba(236,205,110,.26);color:#fdf3d6;border-radius:3px;padding:0 2px;
   box-shadow:inset 0 -1px 0 rgba(236,205,110,.55)}
-.clrwrap{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-.clrbtn{text-align:left;padding:11px 13px;border-radius:12px;border:1px solid rgba(201,169,97,.35);
-  background:rgba(201,169,97,.10);color:#ecdfbf;font-size:13.5px;font-family:inherit;line-height:1.45}
-.clrbtn:active{background:rgba(201,169,97,.22)}
+/* ===== 回答卡片：原文 / 小结 / 链接 ===== */
+.acard{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.018));
+  border:1px solid rgba(255,255,255,.07);border-left:2px solid rgba(200,173,125,.75);
+  border-radius:14px;padding:14px 15px;margin:12px 0}
+.ahead{font-size:12.5px;color:#c8ad7d;letter-spacing:.02em;font-weight:600;margin-bottom:9px}
+.acard p{margin:0 0 10px;font-size:14.5px;line-height:1.9;color:#d5dbe4}
+.acard p:last-child{margin-bottom:0}
+.hl{background:linear-gradient(180deg,rgba(236,205,110,.30),rgba(236,205,110,.16));
+  color:#fff6df;border-radius:4px;padding:1px 3px;box-decoration-break:clone}
+.scard{background:rgba(200,173,125,.09);border:1px solid rgba(200,173,125,.22);
+  border-radius:14px;padding:13px 15px;margin:12px 0}
+.slabel{font-size:11.5px;color:#c8ad7d;letter-spacing:.12em;margin-bottom:7px;font-weight:600}
+.scard p{margin:0;font-size:14px;line-height:1.85;color:#e6e0d3}
+.alinks{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.artlink{display:inline-flex;align-items:center;gap:6px;padding:9px 13px;border-radius:11px;
+  border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.05);
+  color:#cfd6e0;font-size:12.5px;font-family:inherit;line-height:1.3}
+.artlink span{color:#7fa8d9}
+.artlink:active{background:rgba(127,168,217,.18);border-color:rgba(127,168,217,.5)}
+/* ===== 反问选项卡 ===== */
+.clrcard{margin-top:12px;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));
+  border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:14px}
+.clrlabel{font-size:11.5px;color:#c8ad7d;letter-spacing:.12em;font-weight:600;margin-bottom:10px}
+.clrwrap{display:flex;flex-direction:column;gap:8px}
+.clrbtn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+  padding:12px 13px;border-radius:12px;border:1px solid rgba(255,255,255,.09);
+  background:rgba(255,255,255,.035);color:#e4e8ee;font-size:13.5px;font-family:inherit;line-height:1.5}
+.clrbtn i{flex:0 0 auto;width:20px;height:20px;border-radius:50%;background:rgba(200,173,125,.16);
+  color:#c8ad7d;font-size:11.5px;font-style:normal;display:grid;place-items:center;font-weight:600}
+.clrbtn em{flex:1 1 auto;font-style:normal}
+.clrbtn b{color:#7fa8d9;font-weight:400;flex:0 0 auto}
+.clrbtn:active{background:rgba(127,168,217,.16);border-color:rgba(127,168,217,.45)}
+.clrfoot{font-size:11.5px;color:#7d8694;margin-top:10px;line-height:1.6}
 .artlink{display:inline-block;margin:6px 8px 0 0;padding:8px 12px;border-radius:10px;
   border:1px solid rgba(201,169,97,.35);background:rgba(201,169,97,.10);
   color:#ecdfbf;font-size:12.5px;font-family:inherit;cursor:pointer;line-height:1.3}
@@ -968,7 +997,8 @@ function render(){
   msgs.forEach((m,mi)=>{
     const w=el('div','msg '+(m.role==='user'?'me':'ai'));
     const b=el('div','bub');
-    if(m.role==='user')b.textContent=m.content; else b.innerHTML=md(m.content||'');
+    if(m.role==='user')b.textContent=m.content;
+    else b.innerHTML=(m.html?String(m.content||''):md(m.content||''));
     w.appendChild(b);
     chat.appendChild(w);
   });
@@ -1278,7 +1308,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.61';
+const APP_VER='1.3.62';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1864,15 +1894,27 @@ function highlightCore(text){
     return para.slice(0,i)+'[['+core+']]'+para.slice(i+core.length);
   }).join('\n\n');
 }
+function paraHTML(t){
+  return String(t||'').split(/\n{2,}/).filter(function(x){ return x.trim(); }).map(function(par){
+    const safe=esc(par).replace(/\[\[([\s\S]{1,300}?)\]\]/g,'<span class="hl">$1</span>');
+    return '<p>'+safe.replace(/\n/g,'<br>')+'</p>';
+  }).join('');
+}
 function composeAnswer(picks,summary){
-  if(!picks.length) return '这句话在资料里没找到能整段对应的内容。\n\n如果它属于具体知识点或某道题，这个软件不讲题；如果是学习状态类的问题，换个说法（比如"上课走神怎么办""数学刷题不提分"）再问一次，或者点左上角进知识库按主题翻。';
-  const parts=picks.map(function(p){
-    return '**《'+p.a+'》**\n\n'+highlightCore(p.text);
+  if(!picks.length){
+    return '<div class="scard"><div class="slabel">没对上原文</div><p>这句话在资料里找不到能整段对应的内容。'+
+      '如果是具体知识点或某道题，这个软件不讲题；如果是学习状态类的问题，换个说法再问一次，'+
+      '比如「上课走神怎么办」「数学刷题不提分」。</p></div>';
+  }
+  let h='';
+  picks.forEach(function(p){
+    h+='<div class="acard"><div class="ahead">《'+esc(p.a)+'》</div>'+paraHTML(highlightCore(p.text))+'</div>';
   });
-  if(summary) parts.push('---\n\n**小结：**'+summary);
-  const links=picks.map(function(p){ return '<<ART:'+p.a+'>>'; }).join('\n');
-  if(links) parts.push('**原文在这里，点开就能读全文：**\n\n'+links);
-  return parts.join('\n\n');
+  if(summary) h+='<div class="scard"><div class="slabel">小结</div>'+paraHTML(summary)+'</div>';
+  h+='<div class="alinks">'+picks.map(function(p){
+    return '<button class="artlink" data-art="'+esc(p.a)+'">打开全文 · '+esc(p.a)+' <span>→</span></button>';
+  }).join('')+'</div>';
+  return h;
 }
 function ruleSummary(picks){
   if(!picks.length) return '';
@@ -1956,11 +1998,13 @@ async function go(){
           try{ opts=rankArticles(text,3).map(function(a){ return {q:a.t, src:a.t}; }); }catch(e){ opts=[]; }
         }
         if(opts.length>=2){
-          b.innerHTML=md('这句我先跟你确认一下，下面哪种更像你现在的情况？点一个，我按那个讲。')+
+          b.innerHTML='<div class="clrcard"><div class="clrlabel">先确认一下</div>'+
+            '<p style="margin:0 0 10px;font-size:13.5px;line-height:1.7;color:#b9c2d0">你这句话能对上好几种情况，选一个最像的，我按那个讲：</p>'+
             '<div class="clrwrap">'+opts.map(function(o,i){
-               return '<button class="clrbtn" data-clr="'+i+'">'+esc(String(o.q).slice(0,46))+'</button>';
+               return '<button class="clrbtn" data-clr="'+i+'"><i>'+(i+1)+'</i><em>'+
+                      esc(String(o.q).slice(0,44))+'</em><b>›</b></button>';
             }).join('')+'</div>'+
-            '<div class="note" style="margin-top:8px">都不像的话，把具体那句发我，比如「上课听得懂，作业写不出来」「一坐到桌前就想逃」。</div>';
+            '<div class="clrfoot">都不像的话，把具体那句发我，比如「上课听得懂，作业写不出来」「一坐到桌前就想逃」。</div></div>';
           window.__CLR__={q:text, opts:opts.map(function(o){ return o.q; })};
           busy=false; send.disabled=false; window.__busyAt=0;
           return;
@@ -2028,9 +2072,9 @@ async function go(){
       (bm25(text,6)||[]).forEach(function(h){ if(h.c&&h.c.a&&rel.indexOf(h.c.a)<0) rel.push(h.c.a); });
     }
   }catch(e){}
-  msgs.push({role:'assistant',content:acc, rel:rel.slice(0,3)});
+  msgs.push({role:'assistant',content:acc, html:true, rel:rel.slice(0,3)});
   try{ persistChat(); }catch(e){};
-  try{ histPush(HIST_C,{t:Date.now(),q:String(text||'').slice(0,300),a:acc}); histCounts(); }catch(e){}
+  try{ histPush(HIST_C,{t:Date.now(),q:String(text||'').slice(0,300),a:acc,html:1}); histCounts(); }catch(e){}
   busy=false;send.disabled=false;window.__busyAt=0;
   render();
 }
@@ -3346,7 +3390,7 @@ document.addEventListener('click',function(e){
   if(c){
     const it=histGet(HIST_C)[+c.dataset.histC]; if(!it) return;
     $('#reportBody').innerHTML='<div class="hq" style="color:var(--fg);margin-bottom:12px">'+esc(it.q)+'</div>'+
-      '<div style="line-height:1.95;font-size:13.5px;color:var(--mid)">'+md(it.a||'')+'</div>';
+      '<div style="line-height:1.95;font-size:13.5px;color:var(--mid)">'+(it.html?String(it.a||''):md(it.a||''))+'</div>';
     closeSheets(); $('#sheetReport').classList.add('on');
     return;
   }
