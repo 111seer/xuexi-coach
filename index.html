@@ -1308,7 +1308,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.63';
+const APP_VER='1.3.64';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1861,8 +1861,58 @@ function rankArticles(q, maxN, boostTitle){
   return scored.filter(function(x){ return x.s>=Math.max(0.38, bestS*0.85); })
                .slice(0, maxN||2).map(function(x){ return x.a; });
 }
+/* 小节级检索：索引里每节自带小标题和标签，比整篇准、比段落稳 */
+function searchSections(q, maxN){
+  const D=(typeof window.__KBSEC__!=='undefined')?window.__KBSEC__:null;
+  if(!D||!D.secs) return [];
+  const kws=keywords(q,6);
+  if(!kws.length) return [];
+  const N=D.N||1, df=D.df||{};
+  const rows=(D.secs||[]).map(function(sc){
+    let s=0, base=0, exp=0;
+    kws.forEach(function(k){
+      const inTag=(sc.k&&sc.k.indexOf(k.g)>=0);
+      if(inTag){
+        const idf=Math.log((N+1)/((df[k.g]||0)+1));
+        const w=(k.exp?0.55:1)*Math.max(0.6, idf);
+        s+=w; if(k.exp) exp++; else base++;
+      }else if(String(sc.t||'').indexOf(k.g)>=0){
+        s+=(k.exp?0.10:0.16)*k.w; if(!k.exp) base+=0.4;
+      }
+    });
+    const hh=String(sc.h||'');
+    kws.forEach(function(k){ if(hh.indexOf(k.g)>=0) s+=(k.exp?0.25:0.7); });
+    return {sc:sc, s:s, base:base, exp:exp};
+  }).filter(function(x){ return x.s>0 && (x.base>=1 || x.exp>=2); })
+    .sort(function(a,b){ return b.s-a.s; });
+  const bestS=rows.length?rows[0].s:0;
+  const keep=[], seenArt={};
+  rows.forEach(function(x){
+    if(keep.length>=(maxN||2)) return;
+    if(x.s < Math.max(bestS*0.7, bestS-1.0)) return;
+    if(seenArt[x.sc.a]) return;          // 不同篇优先，避免同一篇堆两段
+    seenArt[x.sc.a]=1;
+    keep.push(x);
+  });
+  return keep;
+}
 /* 文章 + 整段：先按文章相关度排，再在每篇里挑最贴的整段 */
 function selectExcerpts(cands, maxArts, q, mustTitle, boostTitle){
+  // 先走小节索引
+  try{
+    const secs=searchSections(q, maxArts||2);
+    if(secs.length){
+      const out2=secs.map(function(x){
+        return {a:x.sc.a, h:x.sc.h||'', text:trimTo(x.sc.t, 900)};
+      });
+      if(mustTitle && !out2.some(function(x){ return x.a===mustTitle; })){
+        const art=(typeof kbByTitle==='function')?kbByTitle(mustTitle):null;
+        const ps=art?pickArticleParagraphs(art,q,1):[];
+        if(ps.length) out2.unshift({a:art.t, h:'', text:ps.join('\n\n')});
+      }
+      return out2.slice(0,maxArts||2);
+    }
+  }catch(e){}
   const out=[];
   const seen={};
   function take(art){
@@ -1971,7 +2021,8 @@ function composeAnswer(picks,summary,q){
   }
   let h='';
   picks.forEach(function(p){
-    h+='<div class="acard"><div class="ahead">《'+esc(p.a)+'》</div>'+paraHTML(highlightCore(p.text, keywords(q||'',6)))+'</div>';
+    const subH=(p.h && String(p.h).length<=18 && String(p.h).indexOf('，')<0) ? String(p.h) : '';
+    h+='<div class="acard"><div class="ahead">《'+esc(p.a)+'》'+(subH?('　·　'+esc(subH)):'')+'</div>'+paraHTML(highlightCore(p.text, keywords(q||'',6)))+'</div>';
   });
   if(summary) h+='<div class="scard"><div class="slabel">小结</div>'+paraHTML(summary)+'</div>';
   h+='<div class="alinks">'+picks.map(function(p){
@@ -3880,7 +3931,7 @@ document.querySelectorAll('.sheet').forEach(function(sh){
   try{ if(location.protocol==='https:'||location.protocol==='http:'){ navigator.serviceWorker.register('./sw.js').catch(function(){}); } }catch(e){}
   try{ boot(); }catch(e){}
   var CORE=['kbtext.js','kbsolve.js','faqdata.js','faqauto.js','faqmore.js','faqfix.js',
-            'cards.js','findsrc.js','kb_checklist.js','plan_detail.js','subj.js','band.js','misdata.js'];
+            'cards.js','findsrc.js','kb_checklist.js','plan_detail.js','subj.js','band.js','misdata.js','kbsec.js'];
   var IDXF='kbdata.js';   // 检索索引 5.7MB：最后再拉，别抢首屏带宽
   var ST={total:CORE.length+1,loaded:0,failed:[]};
   window.__DATASTATE=ST;
