@@ -39,18 +39,26 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 body{display:flex;flex-direction:column;height:100vh;height:100dvh;position:fixed;
   left:0;right:0;top:0;bottom:0;max-width:680px;margin:0 auto;width:100%;
 }
-header{position:relative;z-index:70;display:flex;align-items:center;gap:10px;
-  padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top));
+header{position:relative;z-index:70;display:flex;flex-direction:column;
+  padding:12px 16px 0;padding-top:calc(12px + env(safe-area-inset-top));
   background:var(--panel);flex:0 0 auto}
+.hrow{display:flex;align-items:center;gap:10px;min-width:0}
+.hmeta{min-width:0;flex:1 1 auto;overflow:hidden;display:flex;flex-direction:column;
+  align-items:flex-start;justify-content:center;gap:1px}
+.hnav{display:flex;align-items:center;gap:22px;padding:9px 2px 11px;margin-top:2px}
+.hnavbtn{background:none;border:0;padding:0;color:#8C929C;font:inherit;font-size:13px;
+  letter-spacing:.04em;line-height:1.4}
+.hnavbtn:active{color:var(--fg)}
 .logo{width:32px;height:32px;border-radius:10px;background:#20262f;
   border:1px solid rgba(201,174,121,.22);
   display:grid;place-items:center;font-weight:600;color:#e2d5bb;font-size:15px;letter-spacing:0}
-header h1{font-size:16px;margin:0;font-weight:600;letter-spacing:.01em}
-header small{color:var(--dim);font-size:11px;display:block;margin-top:2px;letter-spacing:.02em;white-space:nowrap}
+header h1{font-size:16px;margin:0;font-weight:600;letter-spacing:.01em;flex:0 0 auto}
+header small{color:var(--dim);font-size:11px;letter-spacing:.02em;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
 header>div:nth-of-type(2){min-width:0;flex:1 1 auto;overflow:hidden}
 header h1{white-space:nowrap}
 .hbtn{margin-left:0;background:transparent;border:0;color:var(--mid);
-  padding:9px 9px;border-radius:var(--r1);font-size:12.5px;cursor:pointer;
+  padding:8px 6px;border-radius:var(--r1);font-size:12px;cursor:pointer;
   letter-spacing:.01em;white-space:nowrap;flex:0 0 auto}
 .hbtn:first-of-type{margin-left:auto}
 .hbtn:active{background:var(--panel2);color:var(--fg)}
@@ -223,13 +231,16 @@ input:focus,select:focus{border-color:var(--accent)}
 .clrbtn:active{background:rgba(127,168,217,.16);border-color:rgba(127,168,217,.45)}
 .clrfoot{font-size:11.5px;color:#7d8694;margin-top:10px;line-height:1.6}
 /* ===== 自我规划：克制 · 留白 · 单一暖金 ===== */
-#planHome{background:transparent;border:1px solid rgba(255,255,255,.06);border-radius:var(--r3);
-  padding:18px 18px 16px;margin:14px 0 6px;text-align:left;width:100%;font-family:inherit}
-#planToday{font-size:11px;color:#8E8A80;letter-spacing:.2em;margin-bottom:10px}
-#planHome .pt-row{display:flex;align-items:baseline;gap:8px}
-#planHome .pt-day{font-size:16px;color:var(--fg);font-weight:500;letter-spacing:.02em}
-#planHome .pt-count{font-size:12px;color:var(--gold);margin-left:auto;letter-spacing:.04em}
-#planHome .pt-sub{font-size:12px;color:#6B7280;margin-top:8px;line-height:1.7}
+#planHome{display:flex;align-items:baseline;gap:10px;width:100%;text-align:left;font-family:inherit;
+  background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);border-radius:16px;
+  padding:13px 15px;margin:2px 0 20px}
+#planHome:active{background:rgba(255,255,255,.045)}
+.ph-label{flex:0 0 auto;font-size:11px;letter-spacing:.18em;color:#8E8A80}
+.ph-day{flex:0 0 auto;font-size:14.5px;font-weight:500;color:var(--fg);letter-spacing:.02em}
+.ph-sub{flex:1 1 auto;min-width:0;font-size:12px;color:#6B7280;letter-spacing:.01em;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ph-count{flex:0 0 auto;font-size:12px;color:var(--gold);letter-spacing:.04em}
+.ph-chev{flex:0 0 auto;font-size:13px;color:#4E5561;line-height:1}
 .plwrap{padding:4px 2px 0}
 .pltop{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-right:52px}
 .plhead{font-size:11px;color:#8E8A80;letter-spacing:.22em}
@@ -585,15 +596,20 @@ input,textarea{font-size:16px}
 <body>
 
 <header>
-  <button class="iconbtn" id="btnConv" aria-label="对话">☰</button>
-  <div class="logo">学</div>
-  <div>
-    <h1>学习教练</h1>
-    <small>只说怎么学，不替你解题</small>
+  <div class="hrow">
+    <button class="iconbtn" id="btnConv" aria-label="对话">☰</button>
+    <div class="logo">学</div>
+    <div class="hmeta">
+      <h1>学习教练</h1>
+      <small>只说怎么学，不替你解题</small>
+    </div>
+    <button class="hbtn" id="btnCfg">设置</button>
   </div>
-  <button class="hbtn" id="btnKB">知识库</button>
-  <button class="hbtn" id="btnFaq">疑问</button>
-  <button class="hbtn" id="btnCfg">设置</button>
+  <nav class="hnav">
+    <button class="hnavbtn" id="btnPlan">规划</button>
+    <button class="hnavbtn" id="btnKB">知识库</button>
+    <button class="hnavbtn" id="btnFaq">疑问</button>
+  </nav>
 </header>
 
 <div id="chat"></div>
@@ -1135,11 +1151,6 @@ const EMPTY=`<div class="empty">
     <p>直接说，越具体越好<br>说不清也没关系，我会问你</p>
     <div class="stghint" id="stgHint"></div>
   </div>
-  <button id="planHome">
-    <div id="planToday">自我规划</div>
-    <div class="pt-row"><span class="pt-day" id="planDay">今天</span><span class="pt-count" id="planCount">0/3</span></div>
-    <div class="pt-sub" id="planSub">主攻与辅攻 · 本周目标 · 今天三件重要的事</div>
-  </button>
   <button class="suplink" id="supLink">☕ 支持开发者</button>
 </div>`;
 
@@ -1227,8 +1238,8 @@ function refreshPlanHome(){
   if(sub){
     const parts=[];
     if(p.main.length) parts.push('主攻 '+p.main.join('、'));
-    if(p.week) parts.push('本周：'+p.week.slice(0,18));
-    sub.textContent=parts.length?parts.join('　·　'):'主攻与辅攻 · 本周目标 · 今天三件';
+    if(p.week) parts.push(p.week.slice(0,12));
+    sub.textContent=parts.length?parts.join(' · '):'排今天的三件事';
   }
 }
 function renderPlan(){
@@ -1343,11 +1354,14 @@ function showPlanTextAt(anchor){
   }
 }
 function bindPlan(){
-  const home=document.getElementById('planHome');
-  if(home) home.onclick=function(){
+  const openPlan=function(){
     renderPlan(); closeSheets(); $('#sheetPlan').classList.add('on');
     const c=$('#sheetPlan .card'); if(c) c.scrollTop=0;
   };
+  const tp=document.getElementById('btnPlan');
+  if(tp) tp.onclick=openPlan;
+  const home=document.getElementById('planHome');
+  if(home) home.onclick=openPlan;
   const main=document.getElementById('plMain');
   if(main) main.addEventListener('click',function(e){
     const b=e.target.closest('[data-psub]'); if(!b) return;
@@ -1697,7 +1711,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.73';
+const APP_VER='1.3.76';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -2524,7 +2538,7 @@ async function go(){
   const b=bubble();
   let acc='';
   try{
-    b.innerHTML='<span class="finding">正在从三十七万字里找最对症的原文…</span>';
+    b.innerHTML='<span class="finding">正在从知识库里找最对症的原文…</span>';
     const prevList=msgs.slice(0,-1);
     const prevCtx=prevList.filter(function(m){return m.role==='user';}).slice(-2)
                      .map(function(m){return m.content;}).join(' ｜ ');
