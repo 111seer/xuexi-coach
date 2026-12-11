@@ -220,6 +220,43 @@ input:focus,select:focus{border-color:var(--accent)}
 .clrbtn b{color:#7fa8d9;font-weight:400;flex:0 0 auto}
 .clrbtn:active{background:rgba(127,168,217,.16);border-color:rgba(127,168,217,.45)}
 .clrfoot{font-size:11.5px;color:#7d8694;margin-top:10px;line-height:1.6}
+/* ===== 自我规划：简约 · 留白 · 单一强调色 ===== */
+#planHome{background:transparent;border:1px solid rgba(255,255,255,.07);border-radius:16px;
+  padding:16px 16px 14px;margin:12px 0 4px;text-align:left;width:100%;font-family:inherit}
+#planToday{font-size:12px;color:#8b95a7;letter-spacing:.14em;margin-bottom:8px}
+#planHome .pt-row{display:flex;align-items:baseline;gap:8px}
+#planHome .pt-day{font-size:15px;color:#ece8e1;font-weight:600}
+#planHome .pt-count{font-size:12.5px;color:#c8ad7d;margin-left:auto}
+#planHome .pt-sub{font-size:12px;color:#7d8694;margin-top:6px;line-height:1.6}
+.plwrap{padding:2px 2px 0}
+.plhead{font-size:13px;color:#8b95a7;letter-spacing:.16em;margin-bottom:6px}
+.plbig{font-size:26px;color:#ece8e1;font-weight:600;letter-spacing:.01em;line-height:1.2}
+.pldate{font-size:12.5px;color:#7d8694;margin-top:6px;letter-spacing:.06em}
+.plsec{margin:26px 0 0}
+.plsec .sl{font-size:11.5px;color:#c8ad7d;letter-spacing:.16em;margin-bottom:10px}
+.plsec .sh{font-size:13px;color:#7d8694;line-height:1.7;margin-bottom:10px}
+.chipwrap{display:flex;flex-wrap:wrap;gap:8px}
+.chipi{padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.10);
+  background:transparent;color:#b9c2d0;font-size:13px;font-family:inherit}
+.chipi.on{border-color:rgba(200,173,125,.65);background:rgba(200,173,125,.12);color:#f0e6d2}
+.chipi.on.sub{border-color:rgba(127,168,217,.45);background:rgba(127,168,217,.10);color:#cfe0f5}
+.pin{width:100%;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.12);
+  color:#ece8e1;font:inherit;font-size:14.5px;padding:9px 0;outline:none}
+.pin:focus{border-bottom-color:rgba(200,173,125,.7)}
+.trow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.trow:last-child{border-bottom:0}
+.tcheck{width:22px;height:22px;border-radius:50%;border:1.5px solid rgba(255,255,255,.22);
+  background:transparent;flex:0 0 auto;display:grid;place-items:center;color:transparent;font-size:12px}
+.tcheck.on{border-color:rgba(200,173,125,.85);background:rgba(200,173,125,.18);color:#f0e6d2}
+.tmain{flex:1 1 auto;min-width:0}
+.tin{width:100%;background:transparent;border:0;color:#ece8e1;font:inherit;font-size:14.5px;padding:2px 0;outline:none}
+.tin::placeholder{color:#5f6875}
+.tmeta{display:flex;gap:8px;align-items:center;margin-top:4px}
+.tmin{width:64px;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.10);
+  color:#8b95a7;font:inherit;font-size:12px;padding:2px 0;outline:none}
+.tunit{font-size:11.5px;color:#5f6875}
+.pldivider{height:1px;background:rgba(255,255,255,.07);margin:24px 0 0}
+.plnote{font-size:12px;color:#7d8694;line-height:1.75;margin-top:10px}
 .artlink{display:inline-block;margin:6px 8px 0 0;padding:8px 12px;border-radius:10px;
   border:1px solid rgba(201,169,97,.35);background:rgba(201,169,97,.10);
   color:#ecdfbf;font-size:12.5px;font-family:inherit;cursor:pointer;line-height:1.3}
@@ -614,6 +651,52 @@ input,textarea{font-size:16px}
   </div>
 </div>
 
+<!-- 自我规划 -->
+<div class="sheet" id="sheetPlan">
+  <div class="card">
+    <div class="plwrap">
+      <div class="plhead">自我规划</div>
+      <div class="plbig" id="plDayOne">星期四</div>
+      <div class="pldate" id="plDateOne"></div>
+
+      <div class="plsec">
+        <div class="sl">主攻科目（最多 2 科，时间给它们）</div>
+        <div class="chipwrap" id="plMain"></div>
+      </div>
+
+      <div class="plsec">
+        <div class="sl">本周目标</div>
+        <div class="sh">一句话加一个数字，能判断做到没做到。比如「数学选填从错 6 个降到 3 个」。</div>
+        <input class="pin" id="plWeek" placeholder="写这一周就要拿下的那一个目标">
+      </div>
+
+      <div class="plsec">
+        <div class="sl">今天三件重要的事</div>
+        <div class="sh">只写三件。做完打勾；做不完明天接着排，不补第四件。</div>
+        <div id="plTasks"></div>
+      </div>
+
+      <div class="pldivider"></div>
+      <div class="plsec">
+        <div class="sl">怎么做规划</div>
+        <button class="btn ghost" id="openPlanText" style="margin-top:2px">看原文（一万九千字，一字未删）→</button>
+      </div>
+
+      <button class="btn" id="savePlan" style="margin-top:26px">保存</button>
+      <button class="btn ghost" id="closePlan" style="margin-top:1px;border-top:0;border-radius:0 0 11px 11px">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 规划原文 -->
+<div class="sheet" id="sheetPlanText">
+  <div class="card kbcard">
+    <div class="faqhead"><h3>怎么做规划（原文）</h3></div>
+    <div class="kbbody"><div id="planTextBody" class="kbpane show" style="padding-right:4px"></div></div>
+    <button class="btn ghost" id="closePlanText" style="margin-top:10px">关闭</button>
+  </div>
+</div>
+
 <!-- 各科学习方法 -->
 <div class="sheet" id="sheetSubj">
   <div class="card kbcard">
@@ -978,6 +1061,11 @@ const EMPTY=`<div class="empty">
     <p>直接说，越具体越好<br>说不清也没关系，我会问你</p>
     <div class="stghint" id="stgHint"></div>
   </div>
+  <button id="planHome">
+    <div id="planToday">自我规划</div>
+    <div class="pt-row"><span class="pt-day" id="planDay">今天</span><span class="pt-count" id="planCount">0/3</span></div>
+    <div class="pt-sub" id="planSub">主攻与辅攻 · 本周目标 · 今天三件重要的事</div>
+  </button>
   <button class="suplink" id="supLink">☕ 支持开发者</button>
 </div>`;
 
@@ -986,6 +1074,7 @@ function render(){
   if(!msgs.length){
     chat.innerHTML=EMPTY;
     try{ bindTry(); }catch(e){}
+    try{ bindPlan(); }catch(e){}
     try{ renderQuote(); }catch(e){
       // 引言数据没到也不能白屏
       var t2=document.querySelector('#qText'), s3=document.querySelector('#qSrc');
@@ -1025,6 +1114,135 @@ chat.addEventListener('click',function(e){
   if(a){ try{ kbOpenArt(a); }catch(_){} }
   else { try{ toast('这篇还在加载，稍等几秒再点'); }catch(_){} }
 });
+/* ================= 自我规划 ================= */
+const PLAN_KEY='xww_plan_v1';
+const PLAN_SUBJECTS=['语文','数学','英语','物理','化学','生物','历史','政治','地理'];
+function planDayKey(d){
+  const x=d||new Date();
+  return x.getFullYear()+'-'+(x.getMonth()+1)+'-'+x.getDate();
+}
+function planEmptyTasks(){
+  return [{t:'',m:'',done:false},{t:'',m:'',done:false},{t:'',m:'',done:false}];
+}
+function planGet(){
+  let p={main:[],week:'',day:'',tasks:planEmptyTasks()};
+  try{ const raw=localStorage.getItem(PLAN_KEY); if(raw) p=Object.assign(p,JSON.parse(raw)); }catch(e){}
+  if(!p.tasks||p.tasks.length!==3) p.tasks=planEmptyTasks();
+  if(p.day!==planDayKey()){ p.day=planDayKey(); p.tasks=planEmptyTasks(); }
+  if(!Array.isArray(p.main)) p.main=[];
+  return p;
+}
+function planSave(p){
+  p.day=planDayKey();
+  try{ localStorage.setItem(PLAN_KEY, JSON.stringify(p)); }catch(e){}
+  refreshPlanHome();
+}
+function planDoneCount(p){
+  return (p.tasks||[]).filter(function(x){ return x.done && String(x.t||'').trim(); }).length;
+}
+function refreshPlanHome(){
+  const box=document.getElementById('planHome'); if(!box) return;
+  let p; try{ p=planGet(); }catch(e){ return; }
+  const wd=['日','一','二','三','四','五','六'][new Date().getDay()];
+  const day=document.getElementById('planDay');
+  if(day) day.textContent='星期'+wd;
+  const cnt=document.getElementById('planCount');
+  if(cnt) cnt.textContent=planDoneCount(p)+'/3';
+  const sub=document.getElementById('planSub');
+  if(sub){
+    const parts=[];
+    if(p.main.length) parts.push('主攻 '+p.main.join('、'));
+    if(p.week) parts.push('本周：'+p.week.slice(0,18));
+    sub.textContent=parts.length?parts.join('　·　'):'主攻与辅攻 · 本周目标 · 今天三件重要的事';
+  }
+}
+function renderPlan(){
+  const p=planGet();
+  const d=new Date();
+  const one=document.getElementById('plDayOne');
+  if(one) one.textContent='星期'+['日','一','二','三','四','五','六'][d.getDay()];
+  const dt=document.getElementById('plDateOne');
+  if(dt) dt.textContent=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日　·　本周主攻最多两科';
+
+  const box=document.getElementById('plMain');
+  if(box){
+    box.innerHTML=PLAN_SUBJECTS.map(function(sub){
+      const on=p.main.indexOf(sub)>=0;
+      return '<button class="chipi'+(on?' on':'')+'" data-psub="'+sub+'">'+sub+'</button>';
+    }).join('');
+  }
+  const wk=document.getElementById('plWeek');
+  if(wk) wk.value=p.week||'';
+
+  const tb=document.getElementById('plTasks');
+  if(tb){
+    tb.innerHTML=p.tasks.map(function(t,i){
+      const done=!!t.done && String(t.t||'').trim();
+      return '<div class="trow">'+
+        '<button class="tcheck'+(done?' on':'')+'" data-tdone="'+i+'">✓</button>'+
+        '<div class="tmain">'+
+          '<input class="tin" data-tt="'+i+'" value="'+esc(t.t||'')+'" placeholder="第 '+(i+1)+' 件：做完是什么样">'+
+          '<div class="tmeta"><input class="tmin" data-tm="'+i+'" value="'+esc(t.m||'')+'" placeholder="45"><span class="tunit">分钟</span></div>'+
+        '</div></div>';
+    }).join('');
+  }
+}
+function bindPlan(){
+  const home=document.getElementById('planHome');
+  if(home) home.onclick=function(){
+    renderPlan(); closeSheets(); $('#sheetPlan').classList.add('on');
+    const c=$('#sheetPlan .card'); if(c) c.scrollTop=0;
+  };
+  const main=document.getElementById('plMain');
+  if(main) main.addEventListener('click',function(e){
+    const b=e.target.closest('[data-psub]'); if(!b) return;
+    const p=planGet(); const sub=b.dataset.psub;
+    const i=p.main.indexOf(sub);
+    if(i>=0){ p.main.splice(i,1); }
+    else{
+      if(p.main.length>=2) p.main.shift();
+      p.main.push(sub);
+    }
+    planSave(p); renderPlan();
+  });
+  const wk=document.getElementById('plWeek');
+  if(wk) wk.addEventListener('input',function(){
+    const p=planGet(); p.week=wk.value; planSave(p);
+  });
+  const tb=document.getElementById('plTasks');
+  if(tb){
+    tb.addEventListener('input',function(e){
+      const t=e.target;
+      const p=planGet();
+      if(t.dataset.tt!=null) p.tasks[+t.dataset.tt].t=t.value;
+      else if(t.dataset.tm!=null) p.tasks[+t.dataset.tm].m=t.value;
+      else return;
+      planSave(p);
+    });
+    tb.addEventListener('click',function(e){
+      const b=e.target.closest('[data-tdone]'); if(!b) return;
+      const p=planGet(); const i=+b.dataset.tdone;
+      p.tasks[i].done=!p.tasks[i].done;
+      planSave(p); renderPlan();
+    });
+  }
+  const sv=document.getElementById('savePlan');
+  if(sv) sv.onclick=function(){ planSave(planGet()); toast('已保存'); closeSheets(); };
+  const cl=document.getElementById('closePlan');
+  if(cl) cl.onclick=function(){ $('#sheetPlan').classList.remove('on'); };
+  const ot=document.getElementById('openPlanText');
+  if(ot) ot.onclick=function(){
+    const D=(typeof window.__PLANTEXT__!=='undefined')?window.__PLANTEXT__:null;
+    const body=document.getElementById('planTextBody');
+    if(!D){ toast('原文还在加载，稍等几秒'); return; }
+    if(body) body.innerHTML=D.paras.map(function(x){ return '<p style="margin:0 0 14px;font-size:14.5px;line-height:1.95;color:#c9d3df">'+esc(x)+'</p>'; }).join('');
+    closeSheets(); $('#sheetPlanText').classList.add('on');
+    const c2=$('#sheetPlanText .card'); if(c2) c2.scrollTop=0;
+  };
+  const ct=document.getElementById('closePlanText');
+  if(ct) ct.onclick=function(){ $('#sheetPlanText').classList.remove('on'); };
+  refreshPlanHome();
+}
 function bindTry(){document.querySelectorAll('.try button').forEach(b=>b.onclick=()=>{input.value=b.dataset.q;go()})}
 
 function bubble(){
@@ -1314,7 +1532,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.66';
+const APP_VER='1.3.67';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -3996,7 +4214,7 @@ document.querySelectorAll('.sheet').forEach(function(sh){
   try{ if(location.protocol==='https:'||location.protocol==='http:'){ navigator.serviceWorker.register('./sw.js').catch(function(){}); } }catch(e){}
   try{ boot(); }catch(e){}
   var CORE=['kbtext.js','kbsolve.js','faqdata.js','faqauto.js','faqmore.js','faqfix.js',
-            'cards.js','findsrc.js','kb_checklist.js','plan_detail.js','subj.js','band.js','misdata.js','kbsec.js'];
+            'cards.js','findsrc.js','kb_checklist.js','plan_detail.js','subj.js','band.js','misdata.js','kbsec.js','plantext.js'];
   var IDXF='kbdata.js';   // 检索索引 5.7MB：最后再拉，别抢首屏带宽
   var ST={total:CORE.length+1,loaded:0,failed:[]};
   window.__DATASTATE=ST;
