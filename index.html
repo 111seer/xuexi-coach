@@ -185,6 +185,14 @@ input:focus,select:focus{border-color:var(--accent)}
 #bandChips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 #bandChips .chip{font-size:12.5px;padding:6px 11px;border-radius:999px;background:var(--panel2);color:var(--mid);border:1px solid transparent}
 #bandChips .chip.on{background:rgba(201,169,97,.16);color:#e8ddc6;border-color:rgba(201,169,97,.45)}
+.relbox{margin:6px 0 2px 10px;padding:10px 12px;border-radius:12px;background:var(--panel2);
+  border:1px solid rgba(201,169,97,.18);max-width:96%}
+.relhd{font-size:11.5px;color:var(--gold);letter-spacing:.4px;margin-bottom:8px}
+.relitem{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 0;
+  border-top:1px solid rgba(255,255,255,.06);color:#e8ddc6;font-size:13.5px;line-height:1.5}
+.relitem:first-of-type{border-top:0}
+.relitem em{display:block;color:var(--dim);font-style:normal;font-size:11.5px;margin-top:3px}
+.relitem:active{opacity:.6}
 .xclose{position:absolute;top:10px;right:12px;width:34px;height:34px;border-radius:50%;
   background:rgba(255,255,255,.08);border:1px solid var(--line);color:var(--dim);
   font-size:15px;line-height:1;cursor:pointer;z-index:3}
@@ -388,6 +396,28 @@ html{-webkit-text-size-adjust:100%}
 body{-webkit-tap-highlight-color:transparent}
 input,textarea{font-size:16px!important}
 .sheet{max-height:calc(100vh - env(safe-area-inset-top) - 12px)}
+.iconbtn{background:transparent;border:0;color:var(--mid);padding:6px 7px;border-radius:10px;
+  font-size:17px;line-height:1;flex:0 0 auto;cursor:pointer}
+.iconbtn:active{background:var(--panel2);color:var(--fg)}
+.sheet.drawer{align-items:stretch;justify-content:flex-start;background:rgba(0,0,0,.45)}
+.sheet.drawer .card{width:86vw;max-width:420px;height:100%;max-height:100%;border-radius:0 18px 18px 0;
+  border-top:0;border-right:1px solid var(--line);
+  padding:calc(14px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;overflow:hidden}
+.sheet.drawer .kbbody{flex:1 1 auto;min-height:0}
+.convrow{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.03);
+  border:1px solid rgba(255,255,255,.055);border-radius:12px;padding:11px 11px;margin-bottom:8px}
+.convrow.on{border-color:rgba(201,169,97,.45);background:rgba(201,169,97,.10)}
+.convrow .ct{flex:1 1 auto;min-width:0;font-size:13.5px;color:var(--fg);line-height:1.4;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.convrow .cm{font-size:11px;color:var(--dim);flex:0 0 auto}
+.convrow .cd{width:26px;height:26px;border-radius:50%;border:0;background:transparent;
+  color:var(--dim);font-size:15px;flex:0 0 auto;cursor:pointer}
+.convrow .cd:active{background:rgba(255,255,255,.12);color:#ff9c9c}
+.convsec{font-size:11.5px;color:var(--gold);margin:14px 0 8px;letter-spacing:.4px;font-weight:600}
+#convSearch{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--fg);
+  border-radius:10px;padding:9px 12px;font:inherit;font-size:13.5px;outline:none;margin-bottom:10px}
+
 @supports(height:100dvh){.sheet{max-height:calc(100dvh - env(safe-area-inset-top) - 12px)}}
 </style>
 <style id="webfit">
@@ -409,6 +439,7 @@ input,textarea{font-size:16px}
 <body>
 
 <header>
+  <button class="iconbtn" id="btnConv" aria-label="对话">☰</button>
   <div class="logo">学</div>
   <div>
     <h1>学习教练</h1>
@@ -464,6 +495,8 @@ input,textarea{font-size:16px}
       <button class="hisbtn" id="openHistD"><span>诊断记录</span><em id="histDCount">0</em></button>
       <button class="hisbtn" id="openHistC"><span>问答记录</span><em id="histCCount">0</em></button>
     </div>
+    <button class="btn ghost" id="clearChat" style="margin-top:10px">清空当前对话（回到首页）</button>
+    <div class="note">对话自动存在本机，退出重进还在；清空只删首页这段对话，不动上面的「问答记录」。</div>
 
     <h3 style="margin-top:24px">版本</h3>
     <div class="verrow">
@@ -483,6 +516,19 @@ input,textarea{font-size:16px}
     <div class="note">配置只存在这台手机本地。回答都是凭带学生的经验给的，遇到没把握的会直接说没把握。</div>
     <button class="btn ghost" id="openSupport" style="margin-top:12px">☕ 支持开发者</button>
     <button class="btn ghost" id="closeCfg" style="margin-top:1px;border-top:0;border-radius:0 0 11px 11px">关闭</button>
+  </div>
+</div>
+
+<!-- 对话抽屉 -->
+<div class="sheet drawer" id="sheetConv">
+  <div class="card">
+    <div class="faqhead">
+      <h3>对话</h3>
+      <button class="mini" id="convNew">＋ 新对话</button>
+    </div>
+    <input id="convSearch" type="text" placeholder="搜索对话">
+    <div class="kbbody"><div id="convList" class="kbpane show" style="padding-right:4px"></div></div>
+    <button class="btn ghost" id="closeConv" style="margin-top:10px">关闭</button>
   </div>
 </div>
 
@@ -656,6 +702,118 @@ window.addEventListener('error', function(e){
 const $=s=>document.querySelector(s);
 const chat=$('#chat'), input=$('#in'), send=$('#send');
 let msgs=[], busy=false;
+/* 对话：多会话 + 本地保存，退出重进不丢 */
+const MSGS_KEY='xww_msgs_v1';
+const CONV_KEY='xww_convs_v1';
+const CUR_KEY='xww_conv_cur';
+let CUR_ID=null;
+function saveMsgs(){ try{ localStorage.setItem(MSGS_KEY, JSON.stringify(msgs.slice(-40))); }catch(e){} }
+function convAll(){
+  try{ var a=JSON.parse(localStorage.getItem(CONV_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; }
+}
+function convSaveAll(a){ try{ localStorage.setItem(CONV_KEY, JSON.stringify(a.slice(0,80))); }catch(e){} }
+function convTitleOf(list){
+  const u=(list||[]).filter(function(m){return m.role==='user';})[0];
+  if(!u) return '新对话';
+  return String(u.content).replace(/\s+/g,' ').trim().slice(0,20) || '新对话';
+}
+function convPersist(){
+  if(!msgs.length) return;
+  if(!CUR_ID) CUR_ID='c'+Date.now()+Math.floor(Math.random()*900+100);
+  const a=convAll();
+  const i=a.findIndex(function(x){return x.id===CUR_ID;});
+  const rec={id:CUR_ID,t:convTitleOf(msgs),at:Date.now(),msgs:msgs.slice(-60)};
+  if(i<0) a.unshift(rec); else a[i]=rec;
+  a.sort(function(x,y){return y.at-x.at;});
+  convSaveAll(a);
+  try{ localStorage.setItem(CUR_KEY, CUR_ID); }catch(e){}
+}
+function persistChat(){ try{ saveMsgs(); convPersist(); }catch(e){} }
+function convRestore(){
+  const a=convAll();
+  if(!a.length){
+    try{
+      const old=JSON.parse(localStorage.getItem(MSGS_KEY)||'[]');
+      if(Array.isArray(old)&&old.length){
+        msgs=old.filter(function(m){return m&&m.role&&m.content;}).slice(-40);
+        CUR_ID='c'+Date.now();
+        convPersist();
+      }
+    }catch(e){}
+    return;
+  }
+  let id=null; try{ id=localStorage.getItem(CUR_KEY); }catch(e){}
+  const rec=a.filter(function(x){return x.id===id;})[0]||a[0];
+  CUR_ID=rec.id;
+  msgs=(rec.msgs||[]).filter(function(m){return m&&m.role&&m.content;});
+}
+function convNew(){
+  convPersist();
+  CUR_ID=null; msgs=[];
+  try{ saveMsgs(); localStorage.removeItem(CUR_KEY); }catch(e){}
+  render();
+  try{ closeSheets(); }catch(e){}
+  try{ toast('新对话'); }catch(_){}
+  try{ const i=document.getElementById('in'); if(i) i.focus(); }catch(e){}
+}
+function convOpen(id){
+  if(id===CUR_ID){ try{ closeSheets(); }catch(e){} return; }
+  convPersist();
+  const rec=convAll().filter(function(x){return x.id===id;})[0];
+  if(!rec) return;
+  CUR_ID=id;
+  msgs=(rec.msgs||[]).filter(function(m){return m&&m.role&&m.content;});
+  try{ saveMsgs(); localStorage.setItem(CUR_KEY, CUR_ID); }catch(e){}
+  render();
+  try{ closeSheets(); }catch(e){}
+}
+function convDel(id){
+  convSaveAll(convAll().filter(function(x){return x.id!==id;}));
+  if(id===CUR_ID){
+    CUR_ID=null; msgs=[];
+    try{ localStorage.removeItem(CUR_KEY); saveMsgs(); }catch(e){}
+    render();
+  }
+  renderConvList();
+}
+function convGrouped(q){
+  let a=convAll();
+  if(q){ const sq=String(q).trim(); a=a.filter(function(c){ return String(c.t||'').indexOf(sq)>=0; }); }
+  const now=Date.now(), d=86400000;
+  const g={'今天':[],'本周':[],'更早':[]};
+  a.forEach(function(c){
+    const age=now-(c.at||0);
+    (age<d?g['今天']:(age<7*d?g['本周']:g['更早'])).push(c);
+  });
+  return g;
+}
+function convTimeTxt(ts){
+  const d=new Date(ts||0), n=new Date();
+  const p=function(x){return x<10?'0'+x:x;};
+  if(d.toDateString()===n.toDateString()) return p(d.getHours())+':'+p(d.getMinutes());
+  return (d.getMonth()+1)+'/'+d.getDate();
+}
+function renderConvList(){
+  const box=document.getElementById('convList'); if(!box) return;
+  const q=(document.getElementById('convSearch')||{}).value||'';
+  const g=convGrouped(q);
+  let html='';
+  ['今天','本周','更早'].forEach(function(k){
+    if(!g[k].length) return;
+    html+='<div class="convsec">'+k+'</div>';
+    g[k].forEach(function(c){
+      html+='<div class="convrow'+(c.id===CUR_ID?' on':'')+'" data-cid="'+c.id+'">'+
+              '<div class="ct">'+esc(c.t||'新对话')+'</div>'+
+              '<span class="cm">'+convTimeTxt(c.at)+'</span>'+
+              '<button class="cd" data-cdel="'+c.id+'">✕</button>'+
+            '</div>';
+    });
+  });
+  if(!html) html='<p class="note" style="padding:16px 2px;line-height:1.8">'+
+    (q?'没搜到匹配的对话':'还没有对话。点右上「＋ 新对话」开始，之后每次聊天都会自动存下来。')+'</p>';
+  box.innerHTML=html;
+}
+
 const CFG_KEY='xww_cfg';
 const TEMP_TIP={'0.3':'稳定：同一个问题问十遍，回答基本一样','0.7':'正常：措辞自然，回答略有变化','1.0':'灵活：说法更活，偶尔会跑题'};
 function tempSet(v){
@@ -782,15 +940,33 @@ function render(){
     }
     return;
   }
-  msgs.forEach(m=>{
+  msgs.forEach((m,mi)=>{
     const w=el('div','msg '+(m.role==='user'?'me':'ai'));
     const b=el('div','bub');
     if(m.role==='user')b.textContent=m.content; else b.innerHTML=md(m.content||'');
     w.appendChild(b);
+    if(m.rel&&m.rel.length){
+      const box=el('div','relbox');
+      box.innerHTML='<div class="relhd">这一篇最对症，点开就能读</div>'+m.rel.map((t,ri)=>{
+        const a=(typeof kbByTitle==='function')?kbByTitle(t):null;
+        const sub=(a&&a.p)?String(a.p).slice(0,46):'';
+        return '<button class="relitem" data-m="'+mi+'" data-r="'+ri+'">'+esc(t)+
+               (sub?'<em>'+esc(sub)+'</em>':'')+'</button>';
+      }).join('');
+      w.appendChild(box);
+    }
     chat.appendChild(w);
   });
   chat.scrollTop=chat.scrollHeight;
 }
+chat.addEventListener('click',function(e){
+  const b=e.target.closest('[data-m]'); if(!b) return;
+  const m=msgs[+b.dataset.m]; if(!m||!m.rel) return;
+  const t=m.rel[+b.dataset.r]; if(!t) return;
+  const a=(typeof kbByTitle==='function')?kbByTitle(t):null;
+  if(a){ try{ kbOpenArt(a); }catch(_){} }
+  else { try{ toast('这篇还在加载，稍等几秒再点'); }catch(_){} }
+});
 function bindTry(){document.querySelectorAll('.try button').forEach(b=>b.onclick=()=>{input.value=b.dataset.q;go()})}
 
 function bubble(){
@@ -1080,7 +1256,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.49';
+const APP_VER='1.3.50';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1407,7 +1583,7 @@ function buildMessages(q, picks){
     '\n\n【回答纪律】\n1. 只依据上面的资料回答，不要自己补充资料里没有的做法。\n'+
     '2. 每条具体做法后面用括号标出依据，例如（资料2）；同一个说法来自多处就标（资料1、3）。\n'+
     '3. 如果资料里没有讲到这个问题，直接说“这块资料里没讲到”，再给一句你能确定方向，不要编。\n'+
-    '4. 先给结论，再给具体怎么做，控制在 300 字内。\n'+
+    '4. 先给结论，再给具体怎么做，控制在 500 字内；追问要接着【对话上文】里已经说过的往下走，不要重复讲过的话。\n'+
     '5. 回答的第一句必须是对他的定性判断（他是哪种情况），不是复述他的问题。\n'+
     '6. 只给一条主方案；要提别的做法，必须写清楚“为什么不选它”。\n'+
     '7. 结尾不要总结、不要鼓励、不要重复他的问题，给一个能当天验证的标准即可。\n'+
@@ -1462,6 +1638,7 @@ async function go(){
   busy=true;window.__busyAt=Date.now();send.disabled=true;
   input.value='';input.style.height='auto';
   msgs.push({role:'user',content:text});
+  try{ persistChat(); }catch(e){}
   render();
   const b=bubble();
   let acc='';
@@ -1471,12 +1648,16 @@ async function go(){
     let built;
     if(precise){
       b.innerHTML='<span class="typing"><i></i><i></i><i></i></span><span class="finding"> 正在检索资料…</span>';
+      const prevCtx=msgs.slice(0,-1).filter(function(m){return m.role==='user';}).slice(-2)
+                       .map(function(m){return m.content;}).join(' ｜ ');
       let qs=[text];
-      try{ qs=await rewriteQueries(text); }catch(e){ qs=[text]; }
+      try{ qs=await rewriteQueries(prevCtx?('上一轮在问：'+prevCtx+'　现在追问：'+text):text); }catch(e){ qs=[text]; }
+      if(prevCtx) qs.push(prevCtx);
       let cands=[];
       try{ cands=searchMulti(qs); }catch(e){ cands=[]; }
       let top=cands;
       try{ top=await rerankCands(text,cands); }catch(e){ top=cands.slice(0,3); }
+      window.__PICKS__=top;
       window.__LASTCTX__=top.map(c=>(c.a?'《'+c.a+'》':'')+String(c.t||'')).join('\n');
       built=buildMessages(text,top);
     }else{
@@ -1555,7 +1736,16 @@ async function go(){
 
   const emo=window.__EMO__||{level:0};
   if(emo.level===3) acc+=CRISIS_FOOT;
-  msgs.push({role:'assistant',content:acc});
+  // 匹配最对症的文章：先取检索命中的篇，不够再用 BM25 补
+  let rel=[];
+  try{
+    (window.__PICKS__||[]).forEach(function(c){ if(c&&c.a&&rel.indexOf(c.a)<0) rel.push(c.a); });
+    if(rel.length<2&&typeof bm25==='function'){
+      (bm25(text,6)||[]).forEach(function(h){ if(h.c&&h.c.a&&rel.indexOf(h.c.a)<0) rel.push(h.c.a); });
+    }
+  }catch(e){}
+  msgs.push({role:'assistant',content:acc, rel:rel.slice(0,3)});
+  try{ persistChat(); }catch(e){};
   try{ histPush(HIST_C,{t:Date.now(),q:String(text||'').slice(0,300),a:acc}); histCounts(); }catch(e){}
   busy=false;send.disabled=false;window.__busyAt=0;
   render();
@@ -2816,6 +3006,25 @@ $('#diagSubmit').onclick=function(){
   const pane=$('#sheetReport .kbpane'); if(pane) pane.scrollTop=0;
 };
 $('#closeReport').onclick=function(){$('#sheetReport').classList.remove('on');};
+$('#btnConv').onclick=function(){
+  renderConvList();
+  closeSheets();
+  $('#sheetConv').classList.add('on');
+};
+$('#closeConv').onclick=function(){ $('#sheetConv').classList.remove('on'); };
+$('#convNew').onclick=function(){ convNew(); };
+$('#convSearch').addEventListener('input',function(){ renderConvList(); });
+$('#convList').addEventListener('click',function(e){
+  const del=e.target.closest('[data-cdel]');
+  if(del){ e.stopPropagation(); convDel(del.dataset.cdel); return; }
+  const row=e.target.closest('[data-cid]');
+  if(row){ convOpen(row.dataset.cid); return; }
+});
+$('#clearChat').onclick=function(){
+  msgs=[]; try{ saveMsgs(); }catch(e){}
+  try{ render(); }catch(e){}
+  try{ toast('对话已清空'); }catch(_){}
+};
 $('#openHistD').onclick=function(){ openHist('d'); };
 $('#openHistC').onclick=function(){ openHist('c'); };
 $('#closeHist').onclick=function(){ $('#sheetHist').classList.remove('on'); };
@@ -3234,6 +3443,7 @@ $('#saveCfg').onclick=()=>{
   if(!key){ toast('还没填 API Key，填完再点保存'); $('#sheetCfg').classList.add('on'); }
 };
 function boot(){
+try{ convRestore(); }catch(e){}
 render();
 setTimeout(function(){
   try{
