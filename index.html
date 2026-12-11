@@ -187,6 +187,10 @@ input:focus,select:focus{border-color:var(--accent)}
 #bandChips .chip.on{background:rgba(201,169,97,.16);color:#e8ddc6;border-color:rgba(201,169,97,.45)}
 .hl{background:rgba(236,205,110,.26);color:#fdf3d6;border-radius:3px;padding:0 2px;
   box-shadow:inset 0 -1px 0 rgba(236,205,110,.55)}
+.clrwrap{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.clrbtn{text-align:left;padding:11px 13px;border-radius:12px;border:1px solid rgba(201,169,97,.35);
+  background:rgba(201,169,97,.10);color:#ecdfbf;font-size:13.5px;font-family:inherit;line-height:1.45}
+.clrbtn:active{background:rgba(201,169,97,.22)}
 .artlink{display:inline-block;margin:6px 8px 0 0;padding:8px 12px;border-radius:10px;
   border:1px solid rgba(201,169,97,.35);background:rgba(201,169,97,.10);
   color:#ecdfbf;font-size:12.5px;font-family:inherit;cursor:pointer;line-height:1.3}
@@ -971,6 +975,14 @@ function render(){
   chat.scrollTop=chat.scrollHeight;
 }
 chat.addEventListener('click',function(e){
+  const clr=e.target.closest('[data-clr]');
+  if(clr){
+    const st=window.__CLR__; if(!st) return;
+    const pick=st.opts[+clr.dataset.clr]; if(!pick) return;
+    window.__CLR__=null;
+    try{ input.value=(String(pick).length>8? pick : (st.q+' '+pick)); go(); }catch(_){}
+    return;
+  }
   const b=e.target.closest('[data-art]'); if(!b) return;
   const t=b.dataset.art; if(!t) return;
   const a=(typeof kbByTitle==='function')?kbByTitle(t):null;
@@ -1266,7 +1278,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.58';
+const APP_VER='1.3.61';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1729,7 +1741,7 @@ function pickArticleParagraphs(art, q, n){
   return keep.map(function(x){ return trimTo(x.p, 900); });
 }
 /* 文章级排序：标题命中最值钱，其次「这篇解决什么问题」和要点，最后才是正文 */
-function rankArticles(q, maxN){
+function rankArticles(q, maxN, boostTitle){
   const pool=(typeof KBDATA!=='undefined'&&KBDATA.length)?KBDATA:(window.__KBTEXT__||[]);
   const kws=keywords(q,6);
   if(!kws.length) return [];
@@ -1746,7 +1758,9 @@ function rankArticles(q, maxN){
       else if(prob.indexOf(g)>=0||pts.indexOf(g)>=0) sp+=w;
       else if(body.indexOf(g)>=0) sb+=w*0.6;
     });
-    return {a:a, s:(st*2.2 + sp*1.4 + sb)/tot};
+    let sc=(st*2.2 + sp*1.4 + sb)/tot;
+    if(boostTitle && a.t===boostTitle) sc*=1.18;   // 上一轮就在讲这篇：轻微加权，保持话题连续
+    return {a:a, s:sc};
   }).filter(function(x){ return x.s>=0.18; })
     .sort(function(x,y){ return y.s-x.s; });
   const bestS=scored.length?scored[0].s:0;
@@ -1755,7 +1769,7 @@ function rankArticles(q, maxN){
                .slice(0, maxN||2).map(function(x){ return x.a; });
 }
 /* 文章 + 整段：先按文章相关度排，再在每篇里挑最贴的整段 */
-function selectExcerpts(cands, maxArts, q, mustTitle){
+function selectExcerpts(cands, maxArts, q, mustTitle, boostTitle){
   const out=[];
   const seen={};
   function take(art){
@@ -1769,7 +1783,7 @@ function selectExcerpts(cands, maxArts, q, mustTitle){
     const m=(typeof kbByTitle==='function')?kbByTitle(mustTitle):null;
     if(m) take(m);
   }
-  rankArticles(q, 8).forEach(take);
+  rankArticles(q, 8, boostTitle).forEach(take);
   // 不够再用 BM25 命中的篇补
   (cands||[]).forEach(function(c){
     if(out.length>=(maxArts||3)) return;
@@ -1777,6 +1791,29 @@ function selectExcerpts(cands, maxArts, q, mustTitle){
     take(art);
   });
   return out;
+}
+/* 太笼统时用来反问的候选：直接从疑问库里按核心词取，都是学生自己的说法 */
+function clarifyOptions(q, maxN){
+  try{
+    const all=[].concat(window.__FAQ__||[],window.__FAQ_MORE__||[],window.__FAQ_AUTO__||[]);
+    const kws=keywords(q,5);
+    if(!kws.length) return [];
+    const tot=kwTotal(kws);
+    const seen={}, out=[];
+    all.map(function(it){
+      return {q:it.q, src:it.src||'', s:scoreKW(String(it.q||''),kws)/tot};
+    })
+    .filter(function(x){ return x.q && x.s>=0.25; })
+    .sort(function(a,b){ return b.s-a.s; })
+    .forEach(function(x){
+      if(out.length>=(maxN||3)) return;
+      const key=String(x.q).slice(0,12);
+      if(seen[key]) return;
+      seen[key]=1;
+      out.push(x);
+    });
+    return out;
+  }catch(e){ return []; }
 }
 /* 疑问库里最贴近他这句话的那条，用来写小结 */
 function matchFAQ(q){
@@ -1891,16 +1928,58 @@ async function go(){
   let acc='';
   try{
     b.innerHTML='<span class="finding">正在从三十七万字里找最对症的原文…</span>';
-    const prevCtx=msgs.slice(0,-1).filter(function(m){return m.role==='user';}).slice(-2)
+    const prevList=msgs.slice(0,-1);
+    const prevCtx=prevList.filter(function(m){return m.role==='user';}).slice(-2)
                      .map(function(m){return m.content;}).join(' ｜ ');
+    const prevAns=prevList.filter(function(m){return m.role==='assistant';}).slice(-1)
+                     .map(function(m){return String(m.content||'').slice(0,220);}).join(' ');
     let qs=[text];
     if(hasKey){
       try{ qs=await rewriteQueries(prevCtx?('上一轮在问：'+prevCtx+'　现在追问：'+text):text); }
       catch(e){ qs=[text]; }
     }
     if(prevCtx) qs.push(prevCtx);
+    if(prevAns) qs.push(prevAns);
+    // 「一句话说不清」是常态：太笼统就先反问一句，让他从候选里点
+    const forced=(String(text).match(/^按《(.+?)》/)||[])[1]||'';
+    let clarifyArts=[];
+    if(!forced){
+      let weak=false;
+      try{
+        const k0=keywords(text,4).filter(function(k){ return k.df>0; });
+        weak=(String(text).replace(/\s/g,'').length<=9 && k0.length<2);
+      }catch(e){}
+      if(weak){
+        let opts=[];
+        try{ opts=clarifyOptions(text,3); }catch(e){}
+        if(opts.length<2){
+          try{ opts=rankArticles(text,3).map(function(a){ return {q:a.t, src:a.t}; }); }catch(e){ opts=[]; }
+        }
+        if(opts.length>=2){
+          b.innerHTML=md('这句我先跟你确认一下，下面哪种更像你现在的情况？点一个，我按那个讲。')+
+            '<div class="clrwrap">'+opts.map(function(o,i){
+               return '<button class="clrbtn" data-clr="'+i+'">'+esc(String(o.q).slice(0,46))+'</button>';
+            }).join('')+'</div>'+
+            '<div class="note" style="margin-top:8px">都不像的话，把具体那句发我，比如「上课听得懂，作业写不出来」「一坐到桌前就想逃」。</div>';
+          window.__CLR__={q:text, opts:opts.map(function(o){ return o.q; })};
+          busy=false; send.disabled=false; window.__busyAt=0;
+          return;
+        }
+      }
+    }
+
+    // 这一句本身有没有实词；没有就把上文拼进来一起检索
+    let effQ=text;
+    try{
+      const curK=keywords(text,4).filter(function(k){ return k.df>0; });
+      const ctxTx=(prevCtx+' '+prevAns).trim();
+      // 本句里有明确的实词（语料里少见但存在的词）→ 说明他自己换了话题，别把上文拖进来
+      const strongK=curK.filter(function(k){ return k.df<=12 && k.w>2.2; });
+      if(strongK.length>=1) effQ=text;
+      else if(curK.length<2 && ctxTx) effQ=(ctxTx+' '+text).slice(0,600);
+    }catch(e){}
     let faqHit=null;
-    try{ faqHit=matchFAQ(text); }catch(e){}
+    try{ faqHit=matchFAQ(effQ); }catch(e){}
     if(faqHit && faqHit.a) qs.push(String(faqHit.a).slice(0,140));
     let cands=[];
     try{ cands=searchMulti(qs); }catch(e){ cands=[]; }
@@ -1911,10 +1990,16 @@ async function go(){
       top=cands.slice(0,8);
     }
     window.__PICKS__=top;
-    let picks=selectExcerpts(top,2,text,(faqHit&&faqHit.src)||'');
-    if(picks.length<2 && faqHit && faqHit.a){
-      picks=selectExcerpts(top,2,text+' '+String(faqHit.a).slice(0,120),(faqHit&&faqHit.src)||'');
-    }
+    let sticky='';
+    try{
+      const lastA=msgs.slice(0,-1).filter(function(m){return m.role==='assistant';}).slice(-1)[0];
+      if(lastA && lastA.rel && lastA.rel.length) sticky=lastA.rel[0];
+    }catch(e){}
+    // 疑问库先定意图：命中的那条答案本身就是「这个情况的正确说法」，拿去补充检索词
+    let effQ2=effQ;
+    if(faqHit && faqHit.a) effQ2=(effQ+' '+String(faqHit.a).slice(0,160)).slice(0,700);
+    let picks=selectExcerpts(top,2,effQ2,forced||(faqHit&&faqHit.src)||'',sticky);
+    if(!picks.length) picks=selectExcerpts(top,2,effQ,(faqHit&&faqHit.src)||'',sticky);
     let summary='';
     // 先用疑问库里最贴近的一条当小结（它就是为这类问题写的）
     try{
@@ -1924,7 +2009,7 @@ async function go(){
         summary=sents.slice(0,2).join('').trim().slice(0,180);
       }
     }catch(e){}
-    if((!summary || summary.length<8) && hasKey){ try{ summary=await quickSummary(text,picks); }catch(e){} }
+    if((!summary || summary.length<8) && hasKey){ try{ summary=await quickSummary(effQ,picks); }catch(e){} }
     if(!summary || summary.length<8) summary=ruleSummary(picks);
     acc=composeAnswer(picks,summary)+
       (hasKey?'':'\n\n（没填 API Key，小结是按原文规则给的；填上 Key 后小结会更贴你的情况）');
