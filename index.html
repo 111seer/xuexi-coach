@@ -294,6 +294,13 @@ input:focus,select:focus{border-color:var(--accent)}
 .mmleaf{display:none;margin:2px 0 10px;padding-left:14px;border-left:1px dashed rgba(255,255,255,.07)}
 .mmgrp.on .mmleaf{display:block}
 .mmleaf div{padding:6px 0;font-size:13.5px;line-height:1.78;color:#8F96A1;letter-spacing:.01em}
+.mmkb{display:flex;align-items:baseline;gap:10px;width:100%;text-align:left;background:none;
+  border:0;border-top:1px solid rgba(255,255,255,.045);padding:9px 0;color:#A9C4DE;
+  font:inherit;font-size:13.5px;line-height:1.6;letter-spacing:.01em}
+.mmkb:first-child{border-top:0}
+.mmkb span{flex:1 1 auto}
+.mmkb b{font-weight:400;color:#5F7690;font-size:12px}
+.mmkb:active{opacity:.6}
 .mmlink{margin:4px 0 16px 38px;background:none;border:0;color:#86A9CE;font:inherit;
   font-size:12px;padding:6px 0;letter-spacing:.03em;align-self:flex-start;text-align:left;width:auto}
 .mmlink:active{opacity:.6}
@@ -1261,7 +1268,7 @@ function renderPlanMap(){
   let h='<div class="mmroot"><i></i><span>自我规划</span></div>';
   D.branches.forEach(function(b,bi){
     const kids=(b.pts||[]).length;
-    const gk=(b.groups||[]).reduce(function(a,g){ return a+(g.pts||[]).length; },0);
+    const gk=(b.groups||[]).reduce(function(a,g){ return a+(g.pts||[]).length+(g.kb||[]).length; },0);
     h+='<div class="mmb on" data-mb="'+bi+'">'+
        '<button class="mmh" data-mmb="'+bi+'">'+
          '<span class="mmnum">'+esc(b.n)+'</span>'+
@@ -1271,16 +1278,28 @@ function renderPlanMap(){
        '</button><div class="mmbody">';
     if(kids) h+='<div class="mmkids">'+b.pts.map(function(x){ return '<div class="mmkid">'+esc(x)+'</div>'; }).join('')+'</div>';
     (b.groups||[]).forEach(function(g,gi){
+      let inner='';
+      if(g.pts) inner+=g.pts.map(function(x){ return '<div>'+esc(x)+'</div>'; }).join('');
+      if(g.kb) inner+=g.kb.map(function(x){
+        return '<button class="mmkb" data-kbs="'+esc(x.s)+'"><span>'+esc(x.t)+'</span><b>→</b></button>';
+      }).join('');
       h+='<div class="mmgrp" data-mg="'+bi+'-'+gi+'">'+
          '<button class="mmgt" data-mmg="'+bi+'-'+gi+'"><span>'+esc(g.t)+'</span>'+
            (g.em?'<em>'+esc(g.em)+'</em>':'')+'<u>▾</u></button>'+
-         '<div class="mmleaf">'+g.pts.map(function(x){ return '<div>'+esc(x)+'</div>'; }).join('')+'</div>'+
+         '<div class="mmleaf">'+inner+'</div>'+
          '</div>';
     });
     if(b.at) h+='<button class="mmlink" data-mmat="'+esc(b.at)+'">看原文这一段 →</button>';
     h+='</div></div>';
   });
   box.innerHTML=h;
+}
+function openPlanKB(slug){
+  const D=(typeof window.__KBTEXT__!=='undefined')?window.__KBTEXT__:null;
+  if(!D){ toast('知识库还在加载，稍等几秒'); return; }
+  const a=D.filter(function(x){ return x.s===slug; })[0];
+  if(!a){ toast('这一篇还没加载进来'); return; }
+  try{ kbOpenArt(a); }catch(e){ toast('打开失败，稍后再试'); }
 }
 function planMapOpen(){
   renderPlanMap();
@@ -1370,6 +1389,8 @@ function bindPlan(){
       if(g){ const grp=g.parentNode; grp.classList.toggle('on'); return; }
       const a=e.target.closest('[data-mmat]');
       if(a){ showPlanTextAt(a.dataset.mmat); return; }
+      const k=e.target.closest('[data-kbs]');
+      if(k){ openPlanKB(k.dataset.kbs); return; }
     });
   }
   const ot=document.getElementById('openPlanText');
@@ -1667,7 +1688,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.70';
+const APP_VER='1.3.71';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
