@@ -1697,7 +1697,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.72';
+const APP_VER='1.3.73';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -3237,6 +3237,9 @@ function kbResolve(el){
 /* ================= 各科学习方法：原文全文，按弱科直接给到 ================= */
 const SUBJ_MAP={'语文':'s0','数学':'s1','物理':'s1','英语':'s2',
   '历史':'s3','政治':'s3','地理':'s3','生物':'s3','化学':'s4'};
+// 弱科 → 新入库的学科原理篇（slug）
+const SUBJ_KB={语文:'seer-31',数学:'seer-35',英语:'seer-39',物理:'seer-45',
+  化学:'seer-47',生物:'seer-47',历史:'seer-47',政治:'seer-47',地理:'seer-47'};
 const SUBJ_ORDER=[['s0','语文'],['s1','数学与物理'],['s2','英语'],['s3','史政地生'],
   ['s4','化学'],['s5','突破学校系统']];
 const SUBJ_FALLBACK={'s0':'一、语文','s1':'二、数学与物理','s2':'三、英语',
@@ -3399,9 +3402,12 @@ function reportHTML(){
     weakList.forEach(function(name){
       const k=SUBJ_MAP[name]; if(!k||seen.indexOf(k)>=0) return; seen.push(k);
       const names=weakList.filter(function(x){return SUBJ_MAP[x]===k;});
+      const kbSlug=SUBJ_KB[names[0]]||'';
       h+='<div class="ritem"><h4>'+esc(names.join('、'))+'</h4>'+
          '<p>对应这一节：'+esc(subjTitleOf(k))+'</p>'+
-         '<button class="btn ghost" data-subj="'+k+'" style="margin-top:8px">看这科的完整方法</button></div>';
+         '<button class="btn ghost" data-subj="'+k+'" style="margin-top:8px">看这科的完整方法</button>'+
+         (kbSlug?'<button class="btn ghost" data-open="'+kbSlug+'" style="margin-top:8px">看这科的学科原理</button>':'')+
+         '</div>';
     });
     if(SUBJ_MAP[weakList[0]]==='s1'||weakList.indexOf('数学')>=0||weakList.indexOf('物理')>=0){
       h+='<div class="ritem"><p style="color:var(--dim);font-size:12.5px">数学和物理的完整策略在同一节里，一起看。</p></div>';
