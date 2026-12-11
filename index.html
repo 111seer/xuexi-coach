@@ -399,14 +399,17 @@ input:focus,select:focus{border-color:var(--accent)}
   .composer,.inbar{padding-bottom:max(10px,env(safe-area-inset-bottom))}
 }
 html{-webkit-text-size-adjust:100%}
-body{-webkit-tap-highlight-color:transparent}
+body{-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+header{gap:8px;overflow:hidden}
+header small{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.hbtn{padding:9px 7px}
 input,textarea{font-size:16px!important}
 .sheet{max-height:calc(100vh - env(safe-area-inset-top) - 12px)}
 .iconbtn{background:transparent;border:0;color:var(--mid);padding:6px 7px;border-radius:10px;
   font-size:17px;line-height:1;flex:0 0 auto;cursor:pointer}
 .iconbtn:active{background:var(--panel2);color:var(--fg)}
 .sheet.drawer{align-items:stretch;justify-content:flex-start;background:rgba(0,0,0,.45)}
-.sheet.drawer .card{width:86vw;max-width:420px;height:100%;max-height:100%;border-radius:0 18px 18px 0;
+.sheet.drawer .card{width:min(86vw,420px);max-width:420px;height:100%;max-height:100%;border-radius:0 18px 18px 0;
   border-top:0;border-right:1px solid var(--line);
   padding:calc(14px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));
   display:flex;flex-direction:column;overflow:hidden}
@@ -430,6 +433,12 @@ input,textarea{font-size:16px!important}
 /* 手机上按屏幕宽度排：小屏填满、留白收紧，大屏才居中 */
 @media (max-width:600px){
   body{max-width:none}
+  header{padding:12px 12px;padding-top:calc(12px + env(safe-area-inset-top))}
+  header .logo{width:30px;height:30px}
+  header h1{font-size:15.5px}
+  header small{display:none}
+  .hbtn{font-size:12px;padding:8px 6px}
+  .iconbtn{padding:6px 4px;font-size:16px}
   #chat{padding:14px 14px 8px}
   .empty{padding:7vh 16px 3vh}
   .qbox{max-width:100%;margin-bottom:30px}
@@ -1257,7 +1266,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.56';
+const APP_VER='1.3.57';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
