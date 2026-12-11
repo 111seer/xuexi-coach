@@ -243,18 +243,53 @@ input:focus,select:focus{border-color:var(--accent)}
 .pin{width:100%;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.12);
   color:#ece8e1;font:inherit;font-size:14.5px;padding:9px 0;outline:none}
 .pin:focus{border-bottom-color:rgba(200,173,125,.7)}
-.trow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.07)}
-.trow:last-child{border-bottom:0}
-.tcheck{width:22px;height:22px;border-radius:50%;border:1.5px solid rgba(255,255,255,.22);
-  background:transparent;flex:0 0 auto;display:grid;place-items:center;color:transparent;font-size:12px}
-.tcheck.on{border-color:rgba(200,173,125,.85);background:rgba(200,173,125,.18);color:#f0e6d2}
-.tmain{flex:1 1 auto;min-width:0}
-.tin{width:100%;background:transparent;border:0;color:#ece8e1;font:inherit;font-size:14.5px;padding:2px 0;outline:none}
+.pltop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.plmapbtn{background:transparent;border:1px solid rgba(200,173,125,.42);color:#e6d8b8;
+  border-radius:999px;padding:5px 13px;font:inherit;font-size:12px;letter-spacing:.06em;flex:0 0 auto}
+.plmapbtn:active{background:rgba(200,173,125,.14)}
+.ptasklist{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.ptask{display:flex;align-items:center;gap:13px;background:rgba(255,255,255,.045);
+  border:1px solid rgba(255,255,255,.055);border-radius:14px;padding:14px 15px}
+.ptask.on{background:rgba(200,173,125,.07);border-color:rgba(200,173,125,.2)}
+.tcheck{width:21px;height:21px;border-radius:50%;border:1.5px solid rgba(255,255,255,.2);
+  background:transparent;flex:0 0 auto;display:grid;place-items:center;color:transparent;
+  font-size:11.5px;padding:0;line-height:1}
+.tcheck.on{border-color:rgba(200,173,125,.85);background:rgba(200,173,125,.2);color:#f0e6d2}
+.tin{flex:1 1 auto;min-width:0;background:transparent;border:0;color:#ece8e1;font:inherit;
+  font-size:14.5px;padding:0;outline:none;line-height:1.5}
 .tin::placeholder{color:#5f6875}
-.tmeta{display:flex;gap:8px;align-items:center;margin-top:4px}
-.tmin{width:64px;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.10);
-  color:#8b95a7;font:inherit;font-size:12px;padding:2px 0;outline:none}
-.tunit{font-size:11.5px;color:#5f6875}
+.ptask.on .tin{color:#98a2b0;text-decoration:line-through}
+/* ===== 规划导图 ===== */
+.mmroot{display:flex;align-items:center;gap:10px;padding:2px 0 13px;
+  border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:2px}
+.mmroot i{width:9px;height:9px;border-radius:50%;background:#c8ad7d;flex:0 0 auto}
+.mmroot span{font-size:16.5px;font-weight:600;color:#ece8e1;letter-spacing:.01em}
+.mmb{border-bottom:1px solid rgba(255,255,255,.065)}
+.mmh{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:none;
+  border:0;padding:14px 0;font:inherit;color:#ece8e1}
+.mmnum{font-size:11px;letter-spacing:.1em;color:#c8ad7d;flex:0 0 auto;opacity:.9}
+.mmt{flex:1 1 auto;font-size:15px;font-weight:600;line-height:1.4}
+.mmc{flex:0 0 auto;font-size:11.5px;color:#6c7583}
+.mmchev{flex:0 0 auto;font-size:9px;color:#6c7583;transition:transform .18s}
+.mmb.on .mmchev{transform:rotate(180deg)}
+.mmbody{display:none;padding-bottom:4px}
+.mmb.on .mmbody{display:block}
+.mmkids{margin:2px 0 4px 6px;padding-left:16px;border-left:1px solid rgba(200,173,125,.32)}
+.mmkid{position:relative;padding:7px 0;font-size:13.5px;line-height:1.68;color:#c2ccd8}
+.mmkid:before{content:'';position:absolute;left:-16px;top:17px;width:6px;height:1px;
+  background:rgba(200,173,125,.36)}
+.mmgrp{margin:6px 0 0 6px;padding-left:16px;border-left:1px solid rgba(127,168,217,.28)}
+.mmgt{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;background:none;
+  border:0;padding:10px 0;font:inherit;font-size:13.5px;color:#cfe0f5;font-weight:600}
+.mmgt em{font-style:normal;font-size:11px;color:#7fa8d9;font-weight:400}
+.mmgt u{text-decoration:none;margin-left:auto;font-size:9px;color:#6c7583;transition:transform .18s}
+.mmgrp.on .mmgt u{transform:rotate(180deg)}
+.mmleaf{display:none;margin:0 0 8px;padding-left:13px;border-left:1px dashed rgba(255,255,255,.1)}
+.mmgrp.on .mmleaf{display:block}
+.mmleaf div{padding:5px 0;font-size:12.8px;line-height:1.72;color:#9fabbb}
+.mmlink{margin:2px 0 12px 22px;background:none;border:0;color:#7fa8d9;font:inherit;
+  font-size:12px;padding:5px 0}
+.mmlink:active{opacity:.6}
 .pldivider{height:1px;background:rgba(255,255,255,.07);margin:24px 0 0}
 .plnote{font-size:12px;color:#7d8694;line-height:1.75;margin-top:10px}
 .artlink{display:inline-block;margin:6px 8px 0 0;padding:8px 12px;border-radius:10px;
@@ -655,36 +690,49 @@ input,textarea{font-size:16px}
 <div class="sheet" id="sheetPlan">
   <div class="card">
     <div class="plwrap">
-      <div class="plhead">自我规划</div>
-      <div class="plbig" id="plDayOne">星期四</div>
+      <div class="pltop">
+        <div class="plhead">自我规划</div>
+        <button class="plmapbtn" data-openmap="1">导图</button>
+      </div>
+      <div class="plbig" id="plDayOne">星期五</div>
       <div class="pldate" id="plDateOne"></div>
 
       <div class="plsec">
-        <div class="sl">主攻科目（最多 2 科，时间给它们）</div>
+        <div class="sl">主攻科目 · 最多 2 科</div>
         <div class="chipwrap" id="plMain"></div>
       </div>
 
       <div class="plsec">
         <div class="sl">本周目标</div>
-        <div class="sh">一句话加一个数字，能判断做到没做到。比如「数学选填从错 6 个降到 3 个」。</div>
-        <input class="pin" id="plWeek" placeholder="写这一周就要拿下的那一个目标">
+        <input class="pin" id="plWeek" placeholder="一句话 + 一个数字，比如「数学选填错 6 → 3」">
       </div>
 
       <div class="plsec">
-        <div class="sl">今天三件重要的事</div>
-        <div class="sh">只写三件。做完打勾；做不完明天接着排，不补第四件。</div>
-        <div id="plTasks"></div>
+        <div class="sl">今天三件</div>
+        <div class="ptasklist" id="plTasks"></div>
       </div>
 
       <div class="pldivider"></div>
       <div class="plsec">
         <div class="sl">怎么做规划</div>
-        <button class="btn ghost" id="openPlanText" style="margin-top:2px">看原文（一万九千字，一字未删）→</button>
+        <button class="artlink" data-openmap="1">导图 · 8 个分支</button>
+        <button class="artlink" id="openPlanText">原文 · 一万九千字</button>
       </div>
 
       <button class="btn" id="savePlan" style="margin-top:26px">保存</button>
       <button class="btn ghost" id="closePlan" style="margin-top:1px;border-top:0;border-radius:0 0 11px 11px">关闭</button>
     </div>
+  </div>
+</div>
+
+<!-- 规划导图 -->
+<div class="sheet" id="sheetPlanMap">
+  <div class="card kbcard">
+    <div class="faqhead"><h3>自我规划 · 全景导图</h3></div>
+    <div id="planMapNote" style="font-size:12.5px;color:var(--dim);line-height:1.7;margin:0 0 12px"></div>
+    <div class="kbbody"><div id="planMapBody" class="kbpane show" style="padding-right:4px"></div></div>
+    <button class="btn ghost" id="mapToText" style="margin-top:10px">看原文（一万九千字，一字未删）</button>
+    <button class="btn ghost" id="closePlanMap" style="margin-top:1px;border-top:0;border-radius:0 0 11px 11px">关闭</button>
   </div>
 </div>
 
@@ -1122,12 +1170,13 @@ function planDayKey(d){
   return x.getFullYear()+'-'+(x.getMonth()+1)+'-'+x.getDate();
 }
 function planEmptyTasks(){
-  return [{t:'',m:'',done:false},{t:'',m:'',done:false},{t:'',m:'',done:false}];
+  return [{t:'',done:false},{t:'',done:false},{t:'',done:false}];
 }
 function planGet(){
   let p={main:[],week:'',day:'',tasks:planEmptyTasks()};
   try{ const raw=localStorage.getItem(PLAN_KEY); if(raw) p=Object.assign(p,JSON.parse(raw)); }catch(e){}
-  if(!p.tasks||p.tasks.length!==3) p.tasks=planEmptyTasks();
+  if(!Array.isArray(p.tasks)||p.tasks.length!==3) p.tasks=planEmptyTasks();
+  p.tasks=p.tasks.map(function(x){ return {t:String((x&&x.t)||''),done:!!(x&&x.done)}; });
   if(p.day!==planDayKey()){ p.day=planDayKey(); p.tasks=planEmptyTasks(); }
   if(!Array.isArray(p.main)) p.main=[];
   return p;
@@ -1153,7 +1202,7 @@ function refreshPlanHome(){
     const parts=[];
     if(p.main.length) parts.push('主攻 '+p.main.join('、'));
     if(p.week) parts.push('本周：'+p.week.slice(0,18));
-    sub.textContent=parts.length?parts.join('　·　'):'主攻与辅攻 · 本周目标 · 今天三件重要的事';
+    sub.textContent=parts.length?parts.join('　·　'):'主攻与辅攻 · 本周目标 · 今天三件';
   }
 }
 function renderPlan(){
@@ -1162,7 +1211,7 @@ function renderPlan(){
   const one=document.getElementById('plDayOne');
   if(one) one.textContent='星期'+['日','一','二','三','四','五','六'][d.getDay()];
   const dt=document.getElementById('plDateOne');
-  if(dt) dt.textContent=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日　·　本周主攻最多两科';
+  if(dt) dt.textContent=(d.getMonth()+1)+' 月 '+d.getDate()+' 日　·　其余科目自动为辅攻';
 
   const box=document.getElementById('plMain');
   if(box){
@@ -1176,15 +1225,80 @@ function renderPlan(){
 
   const tb=document.getElementById('plTasks');
   if(tb){
+    const ord=['第一件','第二件','第三件'];
     tb.innerHTML=p.tasks.map(function(t,i){
       const done=!!t.done && String(t.t||'').trim();
-      return '<div class="trow">'+
+      return '<div class="ptask'+(done?' on':'')+'">'+
         '<button class="tcheck'+(done?' on':'')+'" data-tdone="'+i+'">✓</button>'+
-        '<div class="tmain">'+
-          '<input class="tin" data-tt="'+i+'" value="'+esc(t.t||'')+'" placeholder="第 '+(i+1)+' 件：做完是什么样">'+
-          '<div class="tmeta"><input class="tmin" data-tm="'+i+'" value="'+esc(t.m||'')+'" placeholder="45"><span class="tunit">分钟</span></div>'+
-        '</div></div>';
+        '<input class="tin" data-tt="'+i+'" value="'+esc(t.t||'')+'" placeholder="'+
+          ord[i]+' · 做完是什么样">'+
+        '</div>';
     }).join('');
+  }
+}
+/* ---- 规划导图 ---- */
+function planMapData(){ return (typeof window.__PLANMAP__!=='undefined')?window.__PLANMAP__:null; }
+function renderPlanMap(){
+  const D=planMapData();
+  const box=document.getElementById('planMapBody');
+  const note=document.getElementById('planMapNote');
+  if(!box) return;
+  if(!D){ box.innerHTML='<p class="plnote">导图还在加载，稍等几秒；也可以先看原文。</p>'; return; }
+  if(note) note.textContent=(D.note||'')+'　共 '+(D.count||0)+' 个关键点，点标题展开。';
+  let h='<div class="mmroot"><i></i><span>'+esc(D.title)+'</span></div>';
+  D.branches.forEach(function(b,bi){
+    const kids=(b.pts||[]).length;
+    const gk=(b.groups||[]).reduce(function(a,g){ return a+(g.pts||[]).length; },0);
+    h+='<div class="mmb on" data-mb="'+bi+'">'+
+       '<button class="mmh" data-mmb="'+bi+'">'+
+         '<span class="mmnum">'+esc(b.n)+'</span>'+
+         '<span class="mmt">'+esc(b.t)+'</span>'+
+         '<span class="mmc">'+(kids+gk)+'</span>'+
+         '<span class="mmchev">▾</span>'+
+       '</button><div class="mmbody">';
+    if(kids) h+='<div class="mmkids">'+b.pts.map(function(x){ return '<div class="mmkid">'+esc(x)+'</div>'; }).join('')+'</div>';
+    (b.groups||[]).forEach(function(g,gi){
+      h+='<div class="mmgrp" data-mg="'+bi+'-'+gi+'">'+
+         '<button class="mmgt" data-mmg="'+bi+'-'+gi+'"><span>'+esc(g.t)+'</span>'+
+           (g.em?'<em>'+esc(g.em)+'</em>':'')+'<u>▾</u></button>'+
+         '<div class="mmleaf">'+g.pts.map(function(x){ return '<div>'+esc(x)+'</div>'; }).join('')+'</div>'+
+         '</div>';
+    });
+    if(b.at) h+='<button class="mmlink" data-mmat="'+esc(b.at)+'">看原文这一段 →</button>';
+    h+='</div></div>';
+  });
+  box.innerHTML=h;
+}
+function planMapOpen(){
+  renderPlanMap();
+  closeSheets(); $('#sheetPlanMap').classList.add('on');
+  const pane=document.getElementById('planMapBody'); if(pane) pane.scrollTop=0;
+}
+function showPlanTextAt(anchor){
+  const D=(typeof window.__PLANTEXT__!=='undefined')?window.__PLANTEXT__:null;
+  const body=document.getElementById('planTextBody');
+  if(!D){ toast('原文还在加载，稍等几秒'); return; }
+  if(body && !body.dataset.built){
+    body.innerHTML=D.paras.map(function(x,i){
+      return '<p id="pt'+i+'" style="margin:0 0 14px;font-size:14.5px;line-height:1.95;color:#c9d3df">'+esc(x)+'</p>';
+    }).join('');
+    body.dataset.built='1';
+  }
+  closeSheets(); $('#sheetPlanText').classList.add('on');
+  if(!body) return;
+  body.scrollTop=0;
+  if(!anchor) return;
+  let idx=-1;
+  for(let i=0;i<D.paras.length;i++){ if(D.paras[i].indexOf(anchor)>=0){ idx=i; break; } }
+  if(idx<0) return;
+  try{ body.dataset.at=idx; }catch(e){}
+  const el=document.getElementById('pt'+idx);
+  if(!el) return;
+  const top=el.offsetTop||0;
+  if(top>0){ body.scrollTop=Math.max(0,top-40); }
+  else{
+    const rect=el.getBoundingClientRect(), prect=body.getBoundingClientRect();
+    if(rect.top&&prect.top){ body.scrollTop=Math.max(0,rect.top-prect.top+body.scrollTop-40); }
   }
 }
 function bindPlan(){
@@ -1212,12 +1326,8 @@ function bindPlan(){
   const tb=document.getElementById('plTasks');
   if(tb){
     tb.addEventListener('input',function(e){
-      const t=e.target;
-      const p=planGet();
-      if(t.dataset.tt!=null) p.tasks[+t.dataset.tt].t=t.value;
-      else if(t.dataset.tm!=null) p.tasks[+t.dataset.tm].m=t.value;
-      else return;
-      planSave(p);
+      const t=e.target; if(t.dataset.tt==null) return;
+      const p=planGet(); p.tasks[+t.dataset.tt].t=t.value; planSave(p);
     });
     tb.addEventListener('click',function(e){
       const b=e.target.closest('[data-tdone]'); if(!b) return;
@@ -1230,15 +1340,27 @@ function bindPlan(){
   if(sv) sv.onclick=function(){ planSave(planGet()); toast('已保存'); closeSheets(); };
   const cl=document.getElementById('closePlan');
   if(cl) cl.onclick=function(){ $('#sheetPlan').classList.remove('on'); };
+
+  document.querySelectorAll('[data-openmap]').forEach(function(b){
+    b.onclick=function(){ planMapOpen(); };
+  });
+  const cm=document.getElementById('closePlanMap');
+  if(cm) cm.onclick=function(){ $('#sheetPlanMap').classList.remove('on'); };
+  const mt=document.getElementById('mapToText');
+  if(mt) mt.onclick=function(){ showPlanTextAt(''); };
+  const mb=document.getElementById('planMapBody');
+  if(mb){
+    mb.addEventListener('click',function(e){
+      const h=e.target.closest('[data-mmb]');
+      if(h){ const w=h.parentNode; w.classList.toggle('on'); return; }
+      const g=e.target.closest('[data-mmg]');
+      if(g){ const grp=g.parentNode; grp.classList.toggle('on'); return; }
+      const a=e.target.closest('[data-mmat]');
+      if(a){ showPlanTextAt(a.dataset.mmat); return; }
+    });
+  }
   const ot=document.getElementById('openPlanText');
-  if(ot) ot.onclick=function(){
-    const D=(typeof window.__PLANTEXT__!=='undefined')?window.__PLANTEXT__:null;
-    const body=document.getElementById('planTextBody');
-    if(!D){ toast('原文还在加载，稍等几秒'); return; }
-    if(body) body.innerHTML=D.paras.map(function(x){ return '<p style="margin:0 0 14px;font-size:14.5px;line-height:1.95;color:#c9d3df">'+esc(x)+'</p>'; }).join('');
-    closeSheets(); $('#sheetPlanText').classList.add('on');
-    const c2=$('#sheetPlanText .card'); if(c2) c2.scrollTop=0;
-  };
+  if(ot) ot.onclick=function(){ showPlanTextAt(''); };
   const ct=document.getElementById('closePlanText');
   if(ct) ct.onclick=function(){ $('#sheetPlanText').classList.remove('on'); };
   refreshPlanHome();
@@ -1532,7 +1654,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.67';
+const APP_VER='1.3.68';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -4214,7 +4336,7 @@ document.querySelectorAll('.sheet').forEach(function(sh){
   try{ if(location.protocol==='https:'||location.protocol==='http:'){ navigator.serviceWorker.register('./sw.js').catch(function(){}); } }catch(e){}
   try{ boot(); }catch(e){}
   var CORE=['kbtext.js','kbsolve.js','faqdata.js','faqauto.js','faqmore.js','faqfix.js',
-            'cards.js','findsrc.js','kb_checklist.js','plan_detail.js','subj.js','band.js','misdata.js','kbsec.js','plantext.js'];
+            'cards.js','findsrc.js','kb_checklist.js','plan_detail.js','subj.js','band.js','misdata.js','kbsec.js','plantext.js','planmap.js'];
   var IDXF='kbdata.js';   // 检索索引 5.7MB：最后再拉，别抢首屏带宽
   var ST={total:CORE.length+1,loaded:0,failed:[]};
   window.__DATASTATE=ST;
