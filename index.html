@@ -1308,7 +1308,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.62';
+const APP_VER='1.3.63';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1675,6 +1675,48 @@ const STOP2=['怎么','什么','么办','么样','么做','么弄','是不','不
   '一直','一个','这样','那样','样才','才不','不了','不是','没有','好像','真的','其实'];
 /* 带这些字的二字词基本是跨词碎片（题不、背不、课总、神还） */
 const PART='的了不是还就也都太吗呢吧啊么个这那在有点总老好下上时着过得地以为和与但而或所被把让给对从向于之其么怎啥嘛呀哦很';
+/* 领域同义/相关词：字面不重合但要能对上（「熬夜」→ 睡眠 / 补觉 / 作息） */
+const SYN2={
+ '熬夜':['睡眠','补觉','作息','晚睡','早起','生物钟','精力','犯困','精神'],
+ '晚睡':['熬夜','睡眠','作息','精力'],
+ '补觉':['睡眠','作息','精力','恢复'],
+ '恢复':['补觉','休息','精力','状态'],
+ '睡':['睡眠','作息','精力'],
+ '累':['疲劳','精力','休息','睡眠'],
+ '困':['犯困','精力','睡眠'],
+ '走神':['分心','专注','注意力'],
+ '分心':['走神','专注','注意力'],
+ '注意力':['专注','走神','分心'],
+ '内耗':['自责','愧疚','焦虑','情绪'],
+ '自责':['内耗','愧疚','自我怀疑'],
+ '焦虑':['情绪','压力','内耗','放松'],
+ '压力':['焦虑','情绪','放松'],
+ '拖延':['拖','行动','启动','手机'],
+ '手机':['自控','干扰','分心'],
+ '刷题':['做题','题海','套卷','错题'],
+ '错题':['错题本','复盘','订正'],
+ '背书':['记忆','背诵','遗忘','复习'],
+ '记忆':['背诵','遗忘','复习','记'],
+ '单词':['词汇','背单词','英语'],
+ '作文':['写作','语文','模板'],
+ '偏科':['弱科','短板','单科'],
+ '弱科':['偏科','短板','单科'],
+ '听课':['上课','听讲','笔记'],
+ '考试':['考场','答题','发挥'],
+ '心态':['情绪','焦虑','紧张'],
+ '紧张':['焦虑','心态','放松']
+};
+function expandQueries(q){
+  const str=String(q||'');
+  const add=[];
+  Object.keys(SYN2).forEach(function(k){
+    if(str.indexOf(k)>=0){
+      SYN2[k].forEach(function(w){ if(add.indexOf(w)<0) add.push(w); });
+    }
+  });
+  return add;
+}
+
 var BIGRAM_DF=null, BIGRAM_N=0;
 function buildDf(){
   if(BIGRAM_DF) return;
@@ -1719,7 +1761,14 @@ function keywords(q, maxN){
   const known=out.filter(function(x){ return x.df>0; });
   const use=(known.length?known:out);
   use.sort(function(a,b){ return b.w-a.w; });
-  return use.slice(0, maxN||6);
+  const base=use.slice(0, maxN||6);
+  const exp=expandQueries(q);
+  if(exp.length){
+    const w0=(base.length?base[0].w:3)*0.8;
+    const head=exp.map(function(w){ return {g:w, w:w0, df:1, exp:true}; });
+    return head.concat(base);
+  }
+  return base;
 }
 function scoreKW(text, kws){
   const t=String(text||'');
@@ -1748,18 +1797,28 @@ function scorePara(p, grams){
   for(let i=0;i<grams.length;i++){ if(p.indexOf(grams[i])>=0) n++; }
   return n;
 }
-/* 按核心词加权的段落打分，返回命中权重占全部权重的比例 */
-function paraScore(p, kws){
-  return scoreKW(p, kws)/kwTotal(kws);
+/* 按核心词加权的段落打分；另外统计命中了几类词 */
+const ACTW=['建议','要','别','不要','每天','每周','第一','先','坚持','做法','标准','立刻','马上','记下','补觉','调整','固定','停止','换成','安排'];
+function paraStats(p, kws){
+  let w=0, exp=0, base=0, act=0;
+  (kws||[]).forEach(function(k){
+    if(p.indexOf(k.g)>=0){ w+=k.w; if(k.exp) exp++; else base++; }
+  });
+  ACTW.forEach(function(a){ if(p.indexOf(a)>=0) act++; });
+  const tot=kwTotal(kws);
+  return {s:(w/tot)+(act>=2?0.12:0), exp:exp, base:base, act:act};
 }
+function paraScore(p, kws){ return paraStats(p,kws).s; }
 /* 从一篇里挑和问题最贴的整段，最多 n 段，保持原文顺序 */
 function pickArticleParagraphs(art, q, n){
   if(!art) return [];
   const paras=paragraphsOf(art.x);
   if(!paras.length) return [];
   const kws=keywords(q,6);
-  const scored=paras.map(function(p,i){ return {p:p,i:i,s:paraScore(p,kws)}; })
-                    .filter(function(x){ return x.s>=0.30; });
+  const scored=paras.map(function(p,i){
+    const st=paraStats(p,kws);
+    return {p:p, i:i, s:st.s, ok:st.s>=0.28 && (st.base>=1 || st.exp>=2)};
+  }).filter(function(x){ return x.ok; });
   if(!scored.length) return [];
   scored.sort(function(a,b){ return b.s-a.s; });
   const best=scored[0];
@@ -1784,6 +1843,10 @@ function rankArticles(q, maxN, boostTitle){
     let st=0, sp=0, sb=0;
     kws.forEach(function(k){
       const g=k.g, w=k.w;
+      if(k.exp){
+        if(body.indexOf(g)>=0) sb+=w*0.45;      // 同义词只认正文，不给标题加分
+        return;
+      }
       if(title.indexOf(g)>=0) st+=w;
       else if(prob.indexOf(g)>=0||pts.indexOf(g)>=0) sp+=w;
       else if(body.indexOf(g)>=0) sb+=w*0.6;
@@ -1868,26 +1931,26 @@ function matchFAQ(q){
 }
 /* 从一段原文里挑最核心的一句（动作/数字/判断标准），标黄 */
 const CORE_KW=['第一步','先','必须','不要','别','每天','每周','一直','分钟','小时','道题','标准','判断','原则','删掉','停','换成','固定','只做','做完','自查','%','分','遍','遍','周','天'];
-function coreSentence(t){
+function coreSentence(t, kws){
   const sents=String(t||'').match(/[^。！？；]+[。！？；]?/g)||[];
-  let best='', bestScore=-1, fallback='';
+  let best='', bestScore=-1;
   sents.forEach(function(x){
     const t2=x.trim();
-    if(t2.length<12||t2.length>150) return;
-    if(!fallback && t2.length>=20) fallback=t2;
-    let sc=0;
-    CORE_KW.forEach(function(k){ if(t2.indexOf(k)>=0) sc++; });
-    if(/\d/.test(t2)) sc+=2;
-    if(/(分钟|小时|天|周|分|遍|道)/.test(t2)) sc+=1;
+    if(t2.length<12||t2.length>130) return;
+    let act=0, kw=0, num=0;
+    ACTW.forEach(function(a){ if(t2.indexOf(a)>=0) act++; });
+    (kws||[]).forEach(function(k){ if(t2.indexOf(k.g)>=0) kw++; });
+    if(/\d/.test(t2)) num=1;
+    if(!act || !kw) return;                // 既要有动作，又要和问题相关；宁可不标，也不标错
+    const sc=act*2 + kw*1.5 + num;
     if(sc>bestScore){ bestScore=sc; best=t2; }
   });
-  if(bestScore>=1 && best) return best;
-  return fallback;
+  return (bestScore>=2.5)?best:'';
 }
-function highlightCore(text){
+function highlightCore(text, kws){
   const t=String(text||'');
   return t.split(/\n\n/).map(function(para){
-    const core=coreSentence(para);
+    const core=coreSentence(para, kws);
     if(!core) return para;
     const i=para.indexOf(core);
     if(i<0) return para;
@@ -1900,7 +1963,7 @@ function paraHTML(t){
     return '<p>'+safe.replace(/\n/g,'<br>')+'</p>';
   }).join('');
 }
-function composeAnswer(picks,summary){
+function composeAnswer(picks,summary,q){
   if(!picks.length){
     return '<div class="scard"><div class="slabel">没对上原文</div><p>这句话在资料里找不到能整段对应的内容。'+
       '如果是具体知识点或某道题，这个软件不讲题；如果是学习状态类的问题，换个说法再问一次，'+
@@ -1908,7 +1971,7 @@ function composeAnswer(picks,summary){
   }
   let h='';
   picks.forEach(function(p){
-    h+='<div class="acard"><div class="ahead">《'+esc(p.a)+'》</div>'+paraHTML(highlightCore(p.text))+'</div>';
+    h+='<div class="acard"><div class="ahead">《'+esc(p.a)+'》</div>'+paraHTML(highlightCore(p.text, keywords(q||'',6)))+'</div>';
   });
   if(summary) h+='<div class="scard"><div class="slabel">小结</div>'+paraHTML(summary)+'</div>';
   h+='<div class="alinks">'+picks.map(function(p){
