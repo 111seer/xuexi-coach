@@ -1308,7 +1308,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.3.64';
+const APP_VER='1.3.65';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -1861,12 +1861,27 @@ function rankArticles(q, maxN, boostTitle){
   return scored.filter(function(x){ return x.s>=Math.max(0.38, bestS*0.85); })
                .slice(0, maxN||2).map(function(x){ return x.a; });
 }
+/* 问题类型：用后台索引里的类目词表判断这句话属于哪几类 */
+function queryTypes(q){
+  const D=(typeof window.__KBSEC__!=='undefined')?window.__KBSEC__:null;
+  if(!D||!D.lex) return [];
+  const str=String(q||'');
+  const out=[];
+  Object.keys(D.lex).forEach(function(tp){
+    let sc=0;
+    D.lex[tp].forEach(function(w){ if(str.indexOf(w)>=0) sc++; });
+    if(sc>=1) out.push({tp:tp, sc:sc});
+  });
+  out.sort(function(a,b){ return b.sc-a.sc; });
+  return out.slice(0,3).map(function(x){ return x.tp; });
+}
 /* 小节级检索：索引里每节自带小标题和标签，比整篇准、比段落稳 */
 function searchSections(q, maxN){
   const D=(typeof window.__KBSEC__!=='undefined')?window.__KBSEC__:null;
   if(!D||!D.secs) return [];
   const kws=keywords(q,6);
   if(!kws.length) return [];
+  const qt=queryTypes(q);
   const N=D.N||1, df=D.df||{};
   const rows=(D.secs||[]).map(function(sc){
     let s=0, base=0, exp=0;
@@ -1882,8 +1897,17 @@ function searchSections(q, maxN){
     });
     const hh=String(sc.h||'');
     kws.forEach(function(k){ if(hh.indexOf(k.g)>=0) s+=(k.exp?0.25:0.7); });
-    return {sc:sc, s:s, base:base, exp:exp};
-  }).filter(function(x){ return x.s>0 && (x.base>=1 || x.exp>=2); })
+    // 类型命中：这句话判得出类目，就对同类小节加权
+    let shared=0;
+    if(qt.length && sc.ty){
+      shared=qt.filter(function(t){ return sc.ty.indexOf(t)>=0; }).length;
+      s += shared*1.4;
+      if(shared>1) s += 0.5;
+    }
+    // 判得出类型、却完全不搭边的，直接丢掉（这是收紧命中的关键）
+    if(qt.length && shared===0 && base<2) s=0;
+    return {sc:sc, s:s, base:base, exp:exp, shared:shared};
+  }).filter(function(x){ return x.s>0 && (x.base>=1 || x.exp>=2 || x.shared>0); })
     .sort(function(a,b){ return b.s-a.s; });
   const bestS=rows.length?rows[0].s:0;
   const keep=[], seenArt={};
