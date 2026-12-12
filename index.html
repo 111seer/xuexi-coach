@@ -2001,7 +2001,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.9.3';
+const APP_VER='1.10.0';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -5377,19 +5377,16 @@ $('#faqList').addEventListener('click',e=>{
     if(!srcArt && f.src) srcArt=kbByTitle(f.src);
     if(!srcArt) srcArt=kbFindBest(f.q);
   }catch(e){}
-  // 详细说明太短的：直接把讲这个问题的那一整篇原文都放上来，不删减
+  // 详细说明：优先用重写好的完整解答（读完资料后提炼的结论/机制/动作/自查/坑），
+  // 没有重写过的才用原来的答案
+  let deep='';
+  try{ deep=((window.__FAQ_DEEP__||{})[MODE==='uni'?'uni':'hs']||{})[f.q]||''; }catch(e){}
   let extraHTML='';
-  try{
-    const txt=String(f.a||'');
-    if(txt.length<420 && srcArt){
-      const full=String(srcArt.x||'');
-      if(full.length>200){
-        extraHTML+='<div class="kblabel" style="margin-top:20px">这一篇原文（讲这个问题的那一整段）</div>'+
-          '<div class="kbfull kbfull-inline">'+esc(kbFormat(full))+'</div>';
-      }
-    }
-  }catch(e){}
-  $('#faqDa').innerHTML=md(f.a||'（暂无）')+extraHTML +
+  const shown=deep||String(f.a||'');
+  if(!deep && shown.trim().length<180){
+    extraHTML='<p class="note" style="margin-top:14px">这一条解答偏短，点下面「看这一篇原文」能看到完整上下文。</p>';
+  }
+  $('#faqDa').innerHTML=md(shown||'（暂无）')+extraHTML +
     (srcArt?'<button class="btn ghost" id="faqGoArt" data-art="'+esc(srcArt.s)+'" style="width:100%;margin:14px 0 0">看这一篇原文 →</button>':'');
 
   try{
@@ -5506,7 +5503,7 @@ document.querySelectorAll('.sheet').forEach(function(sh){
   if(_bm) _bm.onclick=function(){ setMode(MODE==='uni'?'hs':'uni'); };
   var CORE=['kbtext.js','kbsolve.js','faqdata.js','faqauto.js','faqmore.js','faqfix.js',
             'cards.js','findsrc.js','kb_checklist.js','plan_detail.js','subj.js','band.js','misdata.js','kbsec.js','plantext.js','planmap.js',
-            'kbuni.js','faquni.js','unimap.js','faqover.js','kbcard.js'];
+            'kbuni.js','faquni.js','unimap.js','faqover.js','kbcard.js','faqdeep.js'];
   var IDXF='kbdata.js';   // 检索索引 5.7MB：最后再拉，别抢首屏带宽
   var IDXUF='kbuniidx.js';
   var ST={total:CORE.length+1,loaded:0,failed:[]};
