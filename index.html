@@ -1562,6 +1562,15 @@ function applyMode(){
   try{ if(typeof FAQ_POOL!=='undefined'){ FAQ_POOL.length=0; faqLast.length=0; } }catch(e){}
 }
 function setMode(m){
+  var target=(m==='uni'?'uni':'hs');
+  if(target==='uni' && !(window.__KBUNI__&&window.__KBUNI__.length) && window.ensureData){
+    toast('正在准备大学内容，稍等两秒');
+    window.ensureData('uni').then(function(){ doSetMode('uni'); });
+    return;
+  }
+  doSetMode(target);
+}
+function doSetMode(m){
   MODE = (m==='uni'?'uni':'hs');
   try{ localStorage.setItem('xww_mode',MODE); }catch(e){}
   kbCat='全部'; kbSub='全部'; kbProb='全部'; kbView='list';
@@ -2001,7 +2010,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.10.0';
+const APP_VER='1.10.1';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -3619,6 +3628,14 @@ function askGo(){
   if(q===LASTSEND.q && now-LASTSEND.t<1500) return;
   LASTSEND.q=q; LASTSEND.t=now;
   if(ASKMODE==='locate'){ input.value=''; input.style.height='auto'; renderLocate(q); return; }
+  // 关键词检索要用到索引导航，索引还没到时等一下再自动开始
+  if(!window.__IDX__ && window.__loadData){
+    window.__loadData('kbdata.js',0,true);
+    toast('检索索引还在下载，两秒后自动开始');
+    input.value=q; LASTSEND.q='';
+    setTimeout(function(){ try{ askGo(); }catch(e){} }, 1600);
+    return;
+  }
   input.value=''; input.style.height='auto';
   if(chat.querySelector('.empty')) chat.innerHTML='';
   const w=el('div','msg me'); w.appendChild(el('div','bub',esc(q))); chat.appendChild(w);
@@ -5343,6 +5360,7 @@ function faqListRender(){
 }
 var FAQ_RENDERED_MODE=null;
 $('#btnFaq').onclick=()=>{
+  if(window.ensureData){ window.ensureData('faq'); if(MODE==='uni') window.ensureData('uni'); }
   sheetOpen('sheetFaq');
   if(!faqShown.length || FAQ_RENDERED_MODE!==MODE){
     faqListRender(); FAQ_RENDERED_MODE=MODE;
@@ -5501,13 +5519,23 @@ document.querySelectorAll('.sheet').forEach(function(sh){
   try{ applyMode(); }catch(e){}
   var _bm=document.getElementById('btnMode');
   if(_bm) _bm.onclick=function(){ setMode(MODE==='uni'?'hs':'uni'); };
-  var CORE=['kbtext.js','kbsolve.js','faqdata.js','faqauto.js','faqmore.js','faqfix.js',
-            'cards.js','findsrc.js','kb_checklist.js','plan_detail.js','subj.js','band.js','misdata.js','kbsec.js','plantext.js','planmap.js',
-            'kbuni.js','faquni.js','unimap.js','faqover.js','kbcard.js','faqdeep.js'];
-  var IDXF='kbdata.js';   // 检索索引 5.7MB：最后再拉，别抢首屏带宽
-  var IDXUF='kbuniidx.js';
-  var ST={total:CORE.length+1,loaded:0,failed:[]};
+  // ===== 分批加载：先把界面和高中正文拉下来，重的东西等到用得上再拉 =====
+  // 第一批：高中正文 + 解题 + 分段（约 1.1MB 压缩后）
+  var MUST=['kbtext.js','kbsolve.js','subj.js','band.js'];
+  // 第二批（首屏后空闲再拉）：疑问数据、卡片、规划等
+  var SOON=['faqdata.js','faqmore.js','faqauto.js','faqfix.js','cards.js','findsrc.js',
+            'kb_checklist.js','plan_detail.js','misdata.js','kbsec.js','plantext.js','planmap.js','kbcard.js'];
+  // 第三批（用到才拉）：大学一套、疑问的详细解答
+  var LATER={
+    uni:['kbuni.js','faquni.js','unimap.js','faqover.js','kbuniidx.js'],
+    faq:['faqdeep.js']
+  };
+  var IDXF='kbdata.js';    // 关键词检索索引（约 3MB 压缩）：空闲时再拉
+  var ST={total:0,loaded:0,failed:[]};
   window.__DATASTATE=ST;
+  ST.total=MUST.length+SOON.length+1;
+  var LOADED={}, PENDING={};
+
   function paintState(){
     var box=document.getElementById('dataState'); if(!box) return;
     var ok=(typeof window.__KBTEXT__!=='undefined'&&window.__KBTEXT__&&window.__KBTEXT__.length);
@@ -5517,29 +5545,57 @@ document.querySelectorAll('.sheet').forEach(function(sh){
       box.innerHTML='有 '+ST.failed.length+' 份资料没下载成功（网络慢或中断）。'+
         '<button class="btn ghost" id="retryData" style="margin-left:8px;padding:4px 10px;font-size:12px">重新下载</button>';
       var b=document.getElementById('retryData');
-      if(b) b.onclick=function(){ ST.failed=[]; ST.loaded=0; paintState(); CORE.forEach(function(f){ load(f,0); }); };
+      if(b) b.onclick=function(){ ST.failed=[]; paintState();
+        MUST.concat(SOON).forEach(function(f){ load(f,0); }); };
     }else{
-      box.textContent='资料正在下载 '+ST.loaded+'/'+ST.total+'，下完自动出现（这一份约 450KB，慢的话一分多钟）';
+      box.textContent='正在准备资料…（第一次打开稍慢，之后从缓存走）';
     }
   }
   window.__paintDataState=paintState;
-  function load(f,tryN){
+
+  function load(f,tryN,quiet){
+    if(LOADED[f]) return;
     var el=document.createElement('script');
     el.src=f; el.async=true;
     el.onload=function(){
-      ST.loaded++;
+      LOADED[f]=1; ST.loaded++;
       try{ if(window.__KBTEXT__) loadKB(); }catch(e){}
       try{ kbFlushPending(); }catch(e){}
       try{ paintState(); }catch(e){}
     };
     el.onerror=function(){
-      if(tryN<2){ setTimeout(function(){ load(f+'?r='+(tryN+1), tryN+1); }, 900); }
-      else { if(ST.failed.indexOf(f)<0) ST.failed.push(f); try{ paintState(); }catch(e){} }
+      if(tryN<2){ setTimeout(function(){ load(f+'?r='+(tryN+1), tryN+1, quiet); }, 900); }
+      else { if(ST.failed.indexOf(f)<0) ST.failed.push(f);
+        if(!quiet){ try{ paintState(); }catch(e){} } }
     };
     document.head.appendChild(el);
   }
-  CORE.forEach(function(f){ load(f,0); });
-  setTimeout(function(){ if(!window.__IDX__) load(IDXF,0); if(!window.__IDXU__) load(IDXUF,0); }, 3500);
+  window.__loadData=load;
+
+  // 按组加载，返回 Promise：用到时才调（比如切大学、开疑问）
+  window.ensureData=function(group){
+    var files=LATER[group]||[];
+    if(!files.length) return Promise.resolve(true);
+    if(PENDING[group]) return PENDING[group];
+    PENDING[group]=new Promise(function(res){
+      var left=files.length;
+      if(!left) return res(true);
+      files.forEach(function(f){
+        var el=document.createElement('script');
+        el.src=f; el.async=true;
+        el.onload=function(){ LOADED[f]=1; try{ if(window.__KBTEXT__) loadKB(); }catch(e){}; if(--left===0) res(true); };
+        el.onerror=function(){ load(f,0,true); if(--left===0) res(true); };
+        document.head.appendChild(el);
+      });
+    });
+    return PENDING[group];
+  };
+
+  MUST.forEach(function(f){ load(f,0); });
+  try{ if(MODE==='uni' && window.ensureData) setTimeout(function(){ window.ensureData('uni'); }, 300); }catch(e){}
+  setTimeout(function(){ SOON.forEach(function(f){ load(f,0,true); }); }, 900);
+  setTimeout(function(){ if(!window.__IDX__) load(IDXF,0,true); }, 3000);
+
   paintState();
   // 资料没到就轮询补齐（弱网时脚本可能慢）
   var tries=0;
