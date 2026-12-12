@@ -1314,8 +1314,11 @@ chat.addEventListener('click',function(e){
     return;
   }
   const b=e.target.closest('[data-art]'); if(!b) return;
+  if(b.classList && b.classList.contains('go')) return;   // 检索结果卡自己处理（带段落高亮）
   const t=b.dataset.art; if(!t) return;
-  const a=(typeof kbByTitle==='function')?kbByTitle(t):null;
+  // 先当篇号找，找不到再当标题找：以前只按标题，传进来的是篇号就一定报「没找到」
+  let a=(typeof kbAll==='function')?kbAll().filter(function(x){return x.s===t;})[0]:null;
+  if(!a && typeof kbByTitle==='function') a=kbByTitle(t);
   if(a){ try{ kbOpenArt(a); }catch(_){} return; }
   // 兜底：这一篇可能属于另一个学段
   try{
@@ -1937,7 +1940,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.4.3';
+const APP_VER='1.4.4';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -3197,8 +3200,7 @@ function renderLocate(q){
   hits.forEach(function(x){
     const sum = paraSummary(x.a, x.para);
     const said = '你问的「'+esc2(q.slice(0,24))+'」，原文的说法是：'+esc2(x.sent)+(x.next && /^(所以|因为|这样|于是|因此|但|而|也就是说)/.test(x.next)? esc2(x.next):'');
-    h+='<div class="aicard">'+
-       '<div class="aitags">关键词：'+x.kws?'':'';
+    h+='<div class="aicard">';
     h+='<div class="aitags">匹配到的词：'+(x.got||r.kws.filter(function(k){return x.sent.indexOf(k)>=0;})).slice(0,4).map(function(k){return '<i>'+esc2(k)+'</i>';}).join('')+'</div>'+
        '<p class="aisaid">'+said+'</p>'+
        '<blockquote class="aiquote">原文完整句：'+esc2(x.sent)+'</blockquote>'+
@@ -3249,11 +3251,16 @@ function renderSearch(query){
   chat.scrollTop=chat.scrollHeight;
 }
 
+var LASTSEND={q:'',t:0};
 function askGo(){
   const q=input.value.trim();
   if(!q) return;
+  // 手快连点：同一句话 1.5 秒内只发一次，免得同一条结果叠两张卡
+  const now=Date.now();
+  if(q===LASTSEND.q && now-LASTSEND.t<1500) return;
+  LASTSEND.q=q; LASTSEND.t=now;
   if(ASKMODE==='free'){ go(); return; }
-  if(ASKMODE==='locate'){ renderLocate(q); return; }走原来的流程
+  if(ASKMODE==='locate'){ input.value=''; input.style.height='auto'; renderLocate(q); return; }
   input.value=''; input.style.height='auto';
   if(chat.querySelector('.empty')) chat.innerHTML='';
   const w=el('div','msg me'); w.appendChild(el('div','bub',esc(q))); chat.appendChild(w);
