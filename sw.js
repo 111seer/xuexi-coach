@@ -1,12 +1,12 @@
 /* 学习教练 PWA：壳缓存（网络优先更新），下载页单独走缓存优先（秒开），接口不缓存 */
-const CACHE = 'coach-v5';
-const SHELL = ['./', './index.html', './download.html', './manifest.json', './icon-192.png', './icon-512.png', './favicon.png'];
+const CACHE = 'coach-v6';
+// 只预缓存下载页（几 KB，秒装好）；App 的页面在访问时由下面的 fetch 自动进缓存
+const PAGE = './download.html';
 
 self.addEventListener('install', e => {
-  // 逐个装，某一个失败不影响其它（下载页一定要进缓存）
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    await Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})));
+    await c.add(new Request(PAGE, { cache: 'reload' })).catch(() => {});
     await self.skipWaiting();
   })());
 });
