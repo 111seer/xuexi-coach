@@ -2665,31 +2665,39 @@ function paraHTML(t){
   }).join('');
 }
 /* ===== 自由问：把资料「学会」之后用自己的话回答，不贴原文 ===== */
+function _kbn(x){ return String(x||'').replace(/[\s：:·、，,。.（）()《》【】""''\-—…!！?？]/g,''); }
 function faqProseMap(){
   if(window.__FAQM__) return window.__FAQM__;
-  const m={}; (window.__FAQOVER__||[]).forEach(function(o){ if(o.art && o.a) m[o.art]=o; });
+  const m={};
+  (window.__FAQOVER__||[]).forEach(function(o){
+    if(!o.a) return;
+    if(o.art) m['s:'+o.art]=o;
+    if(o.src) m['t:'+_kbn(o.src)]=o;
+  });
   window.__FAQM__=m; return m;
 }
 function localProse(text){
   const m=faqProseMap();
   let hit=null;
   try{ hit=matchFAQ(text); }catch(e){}
-  if(hit && hit.art && m[hit.art]) return m[hit.art].a;
+  if(hit && hit.src && m['t:'+_kbn(hit.src)]) return m['t:'+_kbn(hit.src)].a;
   let cands=[];
-  try{ cands=(typeof rankArticles==='function')?rankArticles(text,5):[]; }catch(e){ cands=[]; }
-  for(let i=0;i<cands.length;i++){ if(cands[i] && m[cands[i].s]) return m[cands[i].s].a; }
-  // 再退一步：用最像那一篇的要点，用自然口吻串起来
-  const a=cands[0];
-  if(!a) return '这个问题我在资料里没找到对应的说法。换个说法再问一次，或者说得更具体一点，比如卡在哪个环节、哪一科。';
-  const ks=(a.k||[]).slice(0,4);
-  let out='';
-  if(ks.length){
-    out=ks[0]+'\n\n';
-    if(ks.length>1) out+='具体说，'+ks.slice(1).join('；')+'。';
-  }else{
-    out=(a.x||'').slice(0,300);
+  try{ cands=(typeof rankArticles==='function')?rankArticles(text,6):[]; }catch(e){ cands=[]; }
+  for(let i=0;i<cands.length;i++){
+    const c=cands[i];
+    if(!c) continue;
+    if(m['s:'+c.s]) return m['s:'+c.s].a;
+    if(m['t:'+_kbn(c.t)]) return m['t:'+_kbn(c.t)].a;
   }
-  return out;
+  const a=cands[0];
+  if(!a) return '这个问题我在资料里没找到能对上的说法。换个说法再问一次，或者说得更具体一点——卡在哪一环、哪一科、什么场景。';
+  const ks=(a.k||[]).slice(0,4);
+  if(ks.length){
+    let out=ks[0];
+    if(ks.length>1) out+='\n\n具体说，'+ks.slice(1).join('；')+'。';
+    return out;
+  }
+  return String(a.x||'').slice(0,320);
 }
 async function aiAnswer(text, b){
   const ctx=(function(){
