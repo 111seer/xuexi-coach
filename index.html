@@ -31,6 +31,22 @@
   /* 圆角四档 + 4px 栅格 */
   --r1:10px; --r2:14px; --r3:20px; --r4:26px; --r:14px;
 }
+/* ===== 大学版：墨蓝底 + 雾蓝主色 + 暖砂点睛，与高中版明显区分 ===== */
+body.uni{
+  --bg:#0a1017; --panel:#101a24; --panel2:#15212d; --panel3:#1b2a38;
+  --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.13);
+  --fg:#e9eff6; --mid:#9db0c4; --dim:#75879b;
+  --accent:#8bb0dc; --accent2:#2ee6a8; --warn:#e2a76f; --bad:#c46a6a;
+  --gold:#d8b57f; --gold-dim:rgba(216,181,127,.3);
+}
+body.uni header{background:linear-gradient(180deg,#0d1620 0%,#0a1017 100%);
+  border-bottom:1px solid rgba(139,176,220,.16)}
+body.uni .logo{background:linear-gradient(140deg,#8bb0dc,#5b7fa8);color:#08121c}
+body.uni .mmnum{color:#d8b57f}
+body.uni .hnavbtn.on,body.uni .chip.on{background:rgba(139,176,220,.16);border-color:rgba(139,176,220,.5);color:#cfe0f2}
+.modebtn{position:relative;padding:5px 12px!important;font-size:12px!important;letter-spacing:.04em;
+  border-radius:999px!important;border:1px solid rgba(201,175,131,.45)!important;color:#d8c39a!important}
+body.uni .modebtn{border-color:rgba(139,176,220,.5)!important;color:#b9d0e8!important}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);
   font:15px/1.75 -apple-system,"PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;
@@ -606,6 +622,7 @@ input,textarea{font-size:16px}
       <h1>学习教练</h1>
       <small>只说怎么学，不替你解题</small>
     </div>
+    <button class="hbtn modebtn" id="btnMode">大学</button>
     <button class="hbtn" id="btnCfg">设置</button>
   </div>
   <nav class="hnav">
@@ -653,7 +670,7 @@ input,textarea{font-size:16px}
     <div class="note" id="tempTip" style="margin-top:8px">正常：措辞自然，回答略有变化</div>
     <button class="btn" id="saveCfg">保存</button>
 
-    <h3 style="margin-top:24px">学习诊断 <span style="color:#8b95a7;font-weight:400;font-size:12px">按规划篇的判据给你出结论</span></h3>
+    <h3 style="margin-top:24px" id="diagHead">学习诊断 <span style="color:#8b95a7;font-weight:400;font-size:12px">按规划篇的判据给你出结论</span></h3>
     <div id="diagSummary" class="diagsum">还没做诊断。做一次，按分段给判断。</div>
     <button class="btn ghost" id="openDiag" style="margin-top:12px">开始诊断问卷 →</button>
     <div class="hisrow">
@@ -1277,15 +1294,18 @@ function renderPlan(){
   }
 }
 /* ---- 规划导图 ---- */
-function planMapData(){ return (typeof window.__PLANMAP__!=='undefined')?window.__PLANMAP__:null; }
+function planMapData(){
+  if(MODE==='uni') return (typeof window.__UNIMAP__!=='undefined')?window.__UNIMAP__:null;
+  return (typeof window.__PLANMAP__!=='undefined')?window.__PLANMAP__:null;
+}
 function renderPlanMap(){
   const D=planMapData();
   const box=document.getElementById('planMapBody');
   const note=document.getElementById('planMapNote');
   if(!box) return;
   if(!D){ box.innerHTML='<p class="plnote">导图还在加载，稍等几秒；也可以先看原文。</p>'; return; }
-  if(note) note.textContent='原文 18,987 字 · '+(D.branches_n||8)+' 个分支 · '+(D.count||43)+' 个关键点，点标题展开';
-  let h='<div class="mmroot"><i></i><span>自我规划</span></div>';
+  if(note) note.textContent=(MODE==='uni'?'大学四年 · ':'')+(D.branches_n||8)+' 个分支 · '+(D.count||43)+' 个关键点，点标题展开';
+  let h='<div class="mmroot"><i></i><span>'+esc(D.title||'规划导图')+'</span></div>';
   D.branches.forEach(function(b,bi){
     const kids=(b.pts||[]).length;
     const gk=(b.groups||[]).reduce(function(a,g){ return a+(g.pts||[]).length+(g.kb||[]).length; },0);
@@ -1356,13 +1376,37 @@ function showPlanTextAt(anchor){
     if(rect.top&&prect.top){ body.scrollTop=Math.max(0,rect.top-prect.top+body.scrollTop-40); }
   }
 }
+function applyMode(){
+  try{ document.body.classList.toggle('uni', MODE==='uni'); }catch(e){}
+  var b=document.getElementById('btnMode');
+  if(b) b.textContent = (MODE==='uni'?'高中':'大学');
+  var sub=document.querySelector('.hmeta small');
+  if(sub) sub.textContent = (MODE==='uni'?'大学四年怎么过，从认知到求职':'只说怎么学，不替你解题');
+  var h1=document.querySelector('.hmeta h1');
+  if(h1) h1.textContent = (MODE==='uni'?'大学教练':'学习教练');
+  ['diagHead','diagSummary','openDiag'].forEach(function(id){
+    var el=document.getElementById(id); if(el) el.style.display = (MODE==='uni'?'none':'');
+  });
+  var mt=document.getElementById('mapToText'); if(mt) mt.style.display = (MODE==='uni'?'none':'');
+  IDX = idxAll();
+  try{ faqSync(); }catch(e){}
+}
+function setMode(m){
+  MODE = (m==='uni'?'uni':'hs');
+  try{ localStorage.setItem('xww_mode',MODE); }catch(e){}
+  kbCat='全部'; kbSub='全部'; kbProb='全部'; kbView='list';
+  applyMode();
+  try{ closeSheets(); }catch(e){}
+  try{ if(typeof kbChips==='function'&&document.getElementById('sheetKB')){ kbChips(); kbRender(); } }catch(e){}
+  toast(MODE==='uni'?'已切到大学版：知识库、导图、疑问都换成大学内容':'已切回高中版');
+}
 function bindPlan(){
   const openPlan=function(){
     renderPlan(); sheetOpen('sheetPlan');
     const c=$('#sheetPlan .card'); if(c) c.scrollTop=0;
   };
   const tp=document.getElementById('btnPlan');
-  if(tp) tp.onclick=openPlan;
+  if(tp) tp.onclick=function(){ if(MODE==='uni'){ planMapOpen(); } else { openPlan(); } };
   const home=document.getElementById('planHome');
   if(home) home.onclick=openPlan;
   const main=document.getElementById('plMain');
@@ -1439,6 +1483,44 @@ function bubble(){
 
 /* ============ 检索（前端 BM25，与 tools/build_kb.py 同算法） ============ */
 var IDX = window.__IDX__ || {chunks:[],df:{},N:0,avg_len:1};
+// ===== 学段：高中 / 大学。两套资料完全分开，互不引用 =====
+var MODE = (function(){ try{ return localStorage.getItem('xww_mode')||'hs'; }catch(e){ return 'hs'; } })();
+var HS_CATS = ['全部','心态','方法','习惯','规划','误区'];
+var UNI_CATS = ['全部','认知','能力','职业','学业','求职'];
+function kbAll(){ return MODE==='uni' ? (window.__KBUNI__||[]) : (window.__KBTEXT__||[]); }
+function kbCatList(){ return MODE==='uni' ? UNI_CATS : HS_CATS; }
+// 单文件 HTML 里不内联大学索引（省 5MB），第一次进大学版时在本地建一遍
+function _tok(t){ t=(t||'').toLowerCase(); var o=[], m; var re=/[a-z0-9]{2,}/g;
+  while((m=re.exec(t))) o.push(m[0]);
+  var re2=/[\u4e00-\u9fff]+/g;
+  while((m=re2.exec(t))){ var g=m[0]; if(g.length===1) o.push(g);
+    for(var i=0;i<g.length-1;i++) o.push(g.substr(i,2)); }
+  return o; }
+function buildUniIdx(){
+  var arts=(window.__KBUNI__||[]), chunks=[], df={}, tot=0;
+  arts.forEach(function(a){
+    var paras=(a.x||'').split(/\n+/), cur=[], cl=0, parts=[];
+    paras.forEach(function(p){ if(!p) return;
+      if(cl+p.length>480 && cur.length){ parts.push(cur.join('\n')); cur=[]; cl=0; }
+      cur.push(p); cl+=p.length; });
+    if(cur.length) parts.push(cur.join('\n'));
+    parts.forEach(function(c,i){
+      var toks=_tok(c), tf={};
+      toks.forEach(function(t){ tf[t]=(tf[t]||0)+1; });
+      Object.keys(tf).forEach(function(t){ df[t]=(df[t]||0)+1; });
+      chunks.push({d:(a.s||'').slice(0,10), i:i, a:(a.t||'').slice(0,20), t:c, l:toks.length, f:tf, p:1, g:0});
+      tot+=toks.length; });
+  });
+  return {chunks:chunks, df:df, N:chunks.length, avg_len:(chunks.length?tot/chunks.length:1)};
+}
+function idxAll(){
+  if(MODE==='uni' && !window.__IDXU__ && (window.__KBUNI__||[]).length){ try{ window.__IDXU__=buildUniIdx(); }catch(e){} }
+  return MODE==='uni' ? (window.__IDXU__||{chunks:[],df:{},N:0,avg_len:1})
+                                        : (window.__IDX__||{chunks:[],df:{},N:0,avg_len:1}); }
+function faqAll(){
+  if(MODE==='uni') return (window.__FAQUNI__||[]).slice();
+  return [].concat(window.__FAQ__||[],window.__FAQ_MORE__||[],window.__FAQ_AUTO__||[]);
+}
 
 function tk(text){
   const out=[]; text=(text||'').toLowerCase();
@@ -1499,6 +1581,13 @@ const need=q.length<=4?1:(q.length<=10?2:3);
 }
 
 /* ============ 提示词 ============ */
+const UNI_T = `
+【这一版是大学版，对方是大学生】
+- 不要提高考、高三、分数段、志愿填报、刷题、模考、错题本这些高中话题；他问到这些，一句话把话题转回大学里的事。
+- 你的地盘：大学四年怎么排、能力怎么练（学习、工具、社交答辩、管理、决策）、职业方向怎么选、学业与科研、实习、简历与求职、认知与财富、沟通与人际。
+- 用大学里的说法：绩点、项目、作品、实习、岗位、行业、简历、面试。具体到动作和时间点。
+`;
+function sysBase(){ return SYSTEM_T + (MODE==='uni' ? UNI_T : ''); }
 const SYSTEM_T = `你是带过很多届高三的学长，现在就坐在他旁边，帮他把学习上的事捋清楚。
 
 【怎么说话】
@@ -1674,7 +1763,7 @@ function buildMessages(){
   const cardSec=cb? ('\n\n【我的判断卡（先照这个想，别照着复述）】\n'+cb+
     '\n用法：先拿卡片里的症状对上他的情况做定性，再用根因解释，再给主方案，最后给检验标准；\n'+
     '取舍那一栏必须在回答里体现一句（为什么选这条、不选那条）。卡片是你的判断，下面的资料只是补细节和数字。') : '';
-  const sys=SYSTEM_T+'\n\n【这个学生的情况】\n'+profileText(pf)+stageTip+misPrompt()+emoBlock(emo.level, emo.tags)+cardSec+
+  const sys=sysBase()+'\n\n【这个学生的情况】\n'+profileText(pf)+stageTip+misPrompt()+emoBlock(emo.level, emo.tags)+cardSec+
       (ctxCore?'\n\n【你最核心的判断，优先按这个来】\n'+ctxCore:'')+
       (ctxRest?'\n\n【其他相关经验】\n'+ctxRest:'');
   const hist=msgs.slice(-8).map(m=>({role:m.role,content:m.content}));
@@ -2036,7 +2125,7 @@ function buildMessages(q, picks){
   const cardSec=cb? ('\n\n【我的判断卡（先照这个想，别照着复述）】\n'+cb+
     '\n用法：先拿卡片里的症状对上他的情况做定性，再用根因解释，再给主方案，最后给检验标准；\n'+
     '取舍那一栏必须在回答里体现一句（为什么选这条、不选那条）。卡片是你的判断，下面的资料只是补细节和数字。') : '';
-  const sys=SYSTEM_T+'\n\n【这个学生的情况】\n'+profileText(pf)+stageTip+misPrompt()+emoBlock(emo.level, emo.tags)+cardSec+
+  const sys=sysBase()+'\n\n【这个学生的情况】\n'+profileText(pf)+stageTip+misPrompt()+emoBlock(emo.level, emo.tags)+cardSec+
     (ctx?'\n\n'+ctx:'')+
     '\n\n【回答纪律】\n1. 只依据上面的资料回答，不要自己补充资料里没有的做法。\n'+
     '2. 每条具体做法后面用括号标出依据，例如（资料2）；同一个说法来自多处就标（资料1、3）。\n'+
@@ -2126,7 +2215,7 @@ function expandQueries(q){
 var BIGRAM_DF=null, BIGRAM_N=0;
 function buildDf(){
   if(BIGRAM_DF) return;
-  const pool=(typeof KBDATA!=='undefined'&&KBDATA.length)?KBDATA:(window.__KBTEXT__||[]);
+  const pool=kbAll();
   const df={}; let n=0;
   function add(t){
     n++;
@@ -2143,7 +2232,7 @@ function buildDf(){
   });
   // 疑问库的提问句最接近学生自己的说法，一起当词表
   try{
-    const all=[].concat(window.__FAQ__||[],window.__FAQ_MORE__||[],window.__FAQ_AUTO__||[]);
+    const all=faqAll();
     all.forEach(function(it){ if(it&&it.q) add(it.q); });
   }catch(e){}
   BIGRAM_DF=df; BIGRAM_N=Math.max(1,n);
@@ -2237,7 +2326,7 @@ function pickArticleParagraphs(art, q, n){
 }
 /* 文章级排序：标题命中最值钱，其次「这篇解决什么问题」和要点，最后才是正文 */
 function rankArticles(q, maxN, boostTitle){
-  const pool=(typeof KBDATA!=='undefined'&&KBDATA.length)?KBDATA:(window.__KBTEXT__||[]);
+  const pool=kbAll();
   const kws=keywords(q,6);
   if(!kws.length) return [];
   const tot=kwTotal(kws);
@@ -2393,7 +2482,7 @@ function selectExcerpts(cands, maxArts, q, mustTitle, boostTitle){
 /* 太笼统时用来反问的候选：直接从疑问库里按核心词取，都是学生自己的说法 */
 function clarifyOptions(q, maxN){
   try{
-    const all=[].concat(window.__FAQ__||[],window.__FAQ_MORE__||[],window.__FAQ_AUTO__||[]);
+    const all=faqAll();
     const kws=keywords(q,5);
     if(!kws.length) return [];
     const tot=kwTotal(kws);
@@ -2419,7 +2508,7 @@ function clarifyOptions(q, maxN){
 /* 疑问库里最贴近他这句话的那条，用来写小结 */
 function matchFAQ(q){
   try{
-    const all=[].concat(window.__FAQ__||[],window.__FAQ_MORE__||[],window.__FAQ_AUTO__||[]);
+    const all=faqAll();
     const fix=window.__FAQ_FIX__||{};
     const kws=keywords(q,6);
     if(!kws.length) return null;
@@ -2703,8 +2792,9 @@ function renderStage(){
 async function loadKB(){
   // 资料是异步到的：每次进来都把最新数据挂上（早先 const 取成空数组会一直显 0 篇）
   KBDATA = (typeof window.__KBTEXT__!=='undefined'?window.__KBTEXT__:[]);
+  IDX = idxAll();
   if(window.__IDX__) IDX = window.__IDX__;
-  const arr = KBDATA;
+  const arr = kbAll();
   // 资料到了，把已打开的知识库面板重画一遍
   try{
     var sh=document.querySelector('#sheetKB');
@@ -2743,7 +2833,7 @@ $('#kbList').addEventListener('click',e=>{
 });
 $('#kbMap').addEventListener('click',e=>{
   const d=e.target.closest('.m3'); if(!d) return;
-  const a=KBDATA.filter(x=>x.s===d.dataset.s)[0];
+  const a=kbAll().filter(x=>x.s===d.dataset.s)[0];
   kbOpen(a);
 });
 $('#kbViewSeg').addEventListener('click',e=>{
@@ -3188,7 +3278,7 @@ function srcFor(title){
   return {art:map.art||'', m:(map.m||[]), p:map.p||'', rel:(map.rel||[]), ex:map.ex||''};
 }
 function kbByTitle(t){
-  const pool=(typeof KBDATA!=='undefined'&&KBDATA.length)?KBDATA:(window.__KBTEXT__||[]);
+  const pool=kbAll();
   if(!t) return null;
   const norm=function(x){ return String(x||'').replace(/\s+/g,'').replace(/[（(].*?[)）]/g,''); };
   const want=norm(t);
@@ -3199,7 +3289,7 @@ function kbByTitle(t){
 }
 /* 兜底：按卡片上的文字（标题+原文要点）在全文里找最像的一篇，找不到才放弃 */
 function kbFindBest(text){
-  const pool=(typeof KBDATA!=='undefined'&&KBDATA.length)?KBDATA:(window.__KBTEXT__||[]);
+  const pool=kbAll();
   const s=String(text||'').replace(/\s+/g,'');
   if(!s||!pool.length) return null;
   const grams=[];
@@ -3270,7 +3360,7 @@ function kbResolve(el){
     let a=item?kbByTitle(item.t||''):null;
     if(!a) a=kbByTitle(id);
     if(!a){
-      const pool=(typeof KBDATA!=='undefined'&&KBDATA.length)?KBDATA:(window.__KBTEXT__||[]);
+      const pool=kbAll();
       a=pool.filter(function(x){return String(x.s)===String(id);})[0]||null;
     }
     if(a) return a;
@@ -4015,7 +4105,7 @@ document.addEventListener('click',function(e){
 });
 // 知识库
 var KBDATA = (typeof window.__KBTEXT__!=='undefined'?window.__KBTEXT__:[]);
-const KB_CATS = ['全部','心态','方法','习惯','规划','误区'];
+const KB_CATS = HS_CATS;
 const KB_PROBS = ['全部','提不起劲、没动力','焦虑、怕考不上','内耗、反复自责','拖延、开始不了',
   '手机和环境干扰','时间不够、排不开','学不进去、专注不了','记不住、背了就忘','课听不懂、跟不上',
   '刷题不提分','错题不会用','考试发挥不出来','分数卡住、不知往哪使劲','偏科、某科拖后腿',
@@ -4023,7 +4113,7 @@ const KB_PROBS = ['全部','提不起劲、没动力','焦虑、怕考不上','�
 let kbCat='全部', kbSub='全部', kbView='list', kbProb='全部', kbShown=[];
 
 const kbWan = n => (n/10000).toFixed(1) + ' 万';
-const kbPool = () => KBDATA.filter(a => kbCat==='全部' || a.c===kbCat);
+const kbPool = () => kbAll().filter(a => kbCat==='全部' || a.c===kbCat);
 const kbSubs = arr => { const o=[]; arr.forEach(a=>{const k=a.sc||'其他'; if(o.indexOf(k)<0) o.push(k)}); return o; };
 
 function kbChips(){
@@ -4036,14 +4126,14 @@ function kbChips(){
   if(c1){
     if(isProb){
       c1.innerHTML = KB_PROBS.map(p=>{
-        const n = p==='全部' ? KBDATA.filter(a=>(a.pm||[]).length).length
-                             : KBDATA.filter(a=>(a.pm||[]).indexOf(p)>=0).length;
+        const n = p==='全部' ? kbAll().filter(a=>(a.pm||[]).length).length
+                             : kbAll().filter(a=>(a.pm||[]).indexOf(p)>=0).length;
         if(!n) return '';
         return '<button class="chip'+(p===kbProb?' on':'')+'" data-p="'+p+'">'+p+'<b> '+n+'</b></button>';
       }).join('');
     }else{
-      c1.innerHTML = KB_CATS.map(c=>{
-        const n = c==='全部' ? KBDATA.length : KBDATA.filter(a=>a.c===c).length;
+      c1.innerHTML = kbCatList().map(c=>{
+        const n = c==='全部' ? kbAll().length : kbAll().filter(a=>a.c===c).length;
         return '<button class="chip'+(c===kbCat?' on':'')+'" data-c="'+c+'">'+c+'<b> '+(n)+'</b></button>';
       }).join('');
     }
@@ -4108,7 +4198,7 @@ function kbProbHTML(items){
     if(kbProb==='全部'){
       const k = tags[0] || '其他';
       if(k!==last){
-        const cnt = KBDATA.filter(x=>(x.pm||[])[0]===k).length;
+        const cnt = kbAll().filter(x=>(x.pm||[])[0]===k).length;
         html += '<div class="kbsec"><i></i>'+esc(k)+'<em>'+cnt+'</em></div>';
         last=k;
       }
@@ -4134,10 +4224,10 @@ function kbListHTML(items, pool){
 }
 
 function kbMapHTML(pool){
-  const cats = kbCat==='全部' ? KB_CATS.slice(1) : [kbCat];
+  const cats = kbCat==='全部' ? kbCatList().slice(1) : [kbCat];
   let html='';
   cats.forEach(c=>{
-    const inCat = KBDATA.filter(a=>a.c===c);
+    const inCat = kbAll().filter(a=>a.c===c);
     if(!inCat.length) return;
     if(kbSub!=='全部' && !inCat.some(a=>(a.sc||'其他')===kbSub)) return;
     html += '<div class="m1"><span class="m1t">'+esc(c)+'</span>'+
@@ -4262,7 +4352,7 @@ $('#kbList').addEventListener('click',e=>{
 });
 $('#kbMap').addEventListener('click',e=>{
   const d=e.target.closest('.m3'); if(!d) return;
-  kbOpen(KBDATA.filter(x=>x.s===d.dataset.s)[0]);
+  kbOpen(kbAll().filter(x=>x.s===d.dataset.s)[0]);
 });
 $('#kbToggle').onclick=()=>{
   const b=$('#kbBody'); if(!b) return;
@@ -4289,7 +4379,7 @@ $('#kbBack').onclick=()=>{
 
 // 常见疑问
 var FAQS=[];
-function faqSync(){ FAQS = (window.__FAQ__||[]).slice(); }
+function faqSync(){ FAQS = faqAll(); }
 let faqShown=[], faqLast=[];
 let FAQ_POOL=[];
 
@@ -4447,9 +4537,14 @@ document.querySelectorAll('.sheet').forEach(function(sh){
 (function(){
   try{ if(location.protocol==='https:'||location.protocol==='http:'){ navigator.serviceWorker.register('./sw.js').catch(function(){}); } }catch(e){}
   try{ boot(); }catch(e){}
+  try{ applyMode(); }catch(e){}
+  var _bm=document.getElementById('btnMode');
+  if(_bm) _bm.onclick=function(){ setMode(MODE==='uni'?'hs':'uni'); };
   var CORE=['kbtext.js','kbsolve.js','faqdata.js','faqauto.js','faqmore.js','faqfix.js',
-            'cards.js','findsrc.js','kb_checklist.js','plan_detail.js','subj.js','band.js','misdata.js','kbsec.js','plantext.js','planmap.js'];
+            'cards.js','findsrc.js','kb_checklist.js','plan_detail.js','subj.js','band.js','misdata.js','kbsec.js','plantext.js','planmap.js',
+            'kbuni.js','faquni.js','unimap.js'];
   var IDXF='kbdata.js';   // 检索索引 5.7MB：最后再拉，别抢首屏带宽
+  var IDXUF='kbuniidx.js';
   var ST={total:CORE.length+1,loaded:0,failed:[]};
   window.__DATASTATE=ST;
   function paintState(){
@@ -4483,7 +4578,7 @@ document.querySelectorAll('.sheet').forEach(function(sh){
     document.head.appendChild(el);
   }
   CORE.forEach(function(f){ load(f,0); });
-  setTimeout(function(){ if(!window.__IDX__) load(IDXF,0); }, 3500);
+  setTimeout(function(){ if(!window.__IDX__) load(IDXF,0); if(!window.__IDXU__) load(IDXUF,0); }, 3500);
   paintState();
   // 资料没到就轮询补齐（弱网时脚本可能慢）
   var tries=0;
