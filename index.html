@@ -44,6 +44,8 @@ body.uni header{background:linear-gradient(180deg,#0d1620 0%,#0a1017 100%);
 body.uni .logo{background:linear-gradient(140deg,#8bb0dc,#5b7fa8);color:#08121c}
 body.uni .mmnum{color:#d8b57f}
 body.uni .hnavbtn.on,body.uni .chip.on{background:rgba(139,176,220,.16);border-color:rgba(139,176,220,.5);color:#cfe0f2}
+body.uni #btnSubjAll{display:none!important}
+body.uni .subjentry{display:none!important}
 .modebtn{position:relative;padding:5px 12px!important;font-size:12px!important;letter-spacing:.04em;
   border-radius:999px!important;border:1px solid rgba(201,175,131,.45)!important;color:#d8c39a!important}
 body.uni .modebtn{border-color:rgba(139,176,220,.5)!important;color:#b9d0e8!important}
@@ -1338,8 +1340,8 @@ function renderPlanMap(){
   box.innerHTML=h;
 }
 function openPlanKB(slug){
-  const D=(typeof window.__KBTEXT__!=='undefined')?window.__KBTEXT__:null;
-  if(!D){ toast('知识库还在加载，稍等几秒'); return; }
+  const D=kbAll();
+  if(!D||!D.length){ toast('知识库还在加载，稍等几秒'); return; }
   const a=D.filter(function(x){ return x.s===slug; })[0];
   if(!a){ toast('这一篇还没加载进来'); return; }
   try{ kbOpenArt(a); }catch(e){ toast('打开失败，稍后再试'); }
@@ -1390,6 +1392,7 @@ function applyMode(){
   var mt=document.getElementById('mapToText'); if(mt) mt.style.display = (MODE==='uni'?'none':'');
   IDX = idxAll();
   try{ faqSync(); }catch(e){}
+  try{ if(typeof FAQ_POOL!=='undefined'){ FAQ_POOL.length=0; faqLast.length=0; } }catch(e){}
 }
 function setMode(m){
   MODE = (m==='uni'?'uni':'hs');
@@ -4386,6 +4389,14 @@ let FAQ_POOL=[];
 /* 手工 67 条 + 从 119 篇要点摊出来的条目，合起来去重 */
 function faqLoad(){
   faqSync();
+  if(MODE==='uni'){
+    const seen={}, out=[];
+    FAQS.forEach(function(f){
+      const k=String(f.q||'').replace(/\s+/g,'').slice(0,14);
+      if(!k||seen[k]) return; seen[k]=1; out.push(f);
+    });
+    return out;
+  }
   const auto=(window.__FAQ_AUTO__||[]).concat(window.__FAQ_MORE__||[]);
   const seen={}, out=[];
   const FIX=window.__FAQ_FIX__||{};
