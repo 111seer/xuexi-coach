@@ -600,7 +600,7 @@ body.uni .lab:after{background:linear-gradient(90deg,rgba(139,176,220,.34),rgba(
 .kbbody{position:relative;flex:1 1 auto;min-height:60vh;overflow:hidden}
 @supports (height:100dvh){.kbbody{min-height:0}}
 .kbpane{position:absolute;top:0;left:0;right:0;bottom:0;min-height:40vh;overflow-y:auto;padding-right:2px;
-  padding-bottom:28px;
+  padding-bottom:28px;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;
   opacity:0;pointer-events:none;visibility:hidden}
 .kbpane.show{opacity:1;pointer-events:auto;visibility:visible}
 .kbrow{padding:13px 0;border-bottom:1px solid rgba(255,255,255,.05)}
@@ -672,6 +672,45 @@ input,textarea{font-size:16px!important}
   border-radius:10px;padding:9px 12px;font:inherit;font-size:13.5px;outline:none;margin-bottom:10px}
 
 @supports(height:100dvh){.sheet{max-height:calc(100dvh - env(safe-area-inset-top) - 12px)}}
+</style>
+<style id="tabletfit">
+/* ===== 大屏/平板：不再用绝对定位叠面板，改成左右两栏的普通流，滚动手感跟网页一样 ===== */
+@media (min-width:560px){
+  body{max-width:900px}
+  #chat{padding:20px 22px 10px}
+  .msg{max-width:100%}
+  .empty{padding:8vh 30px 4vh}
+  .qt{font-size:24px;line-height:2.05}
+  footer{padding:12px 22px calc(12px + env(safe-area-inset-bottom))}
+  header{padding:14px 22px 0;padding-top:calc(14px + env(safe-area-inset-top))}
+  header h1{font-size:18px}
+  .hbtn{font-size:13px}
+  #askmodes{gap:44px;padding:4px 22px 10px}
+  #askmodes .am{font-size:14.5px}
+
+  .sheet{padding:20px;align-items:center}
+  .sheet .card{max-width:min(980px,94vw);height:min(88vh,940px);max-height:min(88vh,940px);
+    border-radius:22px;border:1px solid var(--line2);overflow:hidden}
+  .sheet .kbcard{height:100%;max-height:100%}
+
+  /* 知识库：左目录 / 右正文，两栏都可滚 */
+  .kbbody{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);
+    gap:0;overflow:hidden;min-height:0}
+  #kbList,#kbRead{position:static;opacity:1;visibility:visible;pointer-events:auto;
+    overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
+  #kbList{padding:0 14px 18px 0;border-right:1px solid rgba(255,255,255,.07)}
+  #kbRead{padding:0 4px 18px 18px}
+  #kbMap{position:absolute;inset:0;z-index:4;background:var(--panel);opacity:0;visibility:hidden}
+  #kbMap.show{opacity:1;visibility:visible;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:0 6px 20px}
+  #kbBack{display:none}
+  #kbViewSeg{display:flex!important}
+  #kbBody,#kbProb,#kbPts{max-width:680px}
+  .kbfull{font-size:16px;line-height:2}
+  #kbFind{top:0;margin:0 0 12px}
+  .ai .bub{max-width:100%}
+  .bub{font-size:15.5px;line-height:1.9}
+}
 </style>
 <style id="webfit">
 /* 手机上按屏幕宽度排：小屏填满、留白收紧，大屏才居中 */
@@ -1948,7 +1987,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.8.0';
+const APP_VER='1.9.0';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -5105,6 +5144,15 @@ function kbFormat(t){
   return out.join('\n\n');
 }
 
+function kbWide(){ try{ return matchMedia('(min-width:560px)').matches; }catch(e){ return false; } }
+function kbWideHint(){
+  if(!kbWide()) return;
+  if(KB_CUR) return;
+  const set=(id,v)=>{const el=$(id); if(el) el.textContent=v;};
+  set('#kbTo','在左边选一篇');
+  set('#kbMeta','读全文、看要点、听它讲一个具体问题怎么解决');
+  set('#kbProb','左边的每一篇都标了「它回答什么问题」，挑最像你现在情况的那一篇。');
+}
 function kbOpen(a){
   if(!a) return;
   KB_CUR=a;
@@ -5128,6 +5176,7 @@ function kbOpen(a){
   if(body){ body.textContent=kbFormat(a.x); body.style.display='none'; }
   set('#kbToggle','展开全文');
   kbPane('kbRead');
+  try{ if(kbWide()) kbPane('kbRead'); }catch(e){}
   try{ var rd=document.getElementById('kbRead'); if(rd) rd.scrollTop=0; }catch(e){}
 }
 $('#btnSubjAll').onclick=function(){ openSubj('s0'); };
