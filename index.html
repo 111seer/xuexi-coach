@@ -119,7 +119,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
   font:15px/1.75 -apple-system,"PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;
   letter-spacing:.012em;
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-body{display:flex;flex-direction:column;height:100vh;height:100dvh;position:fixed;
+body{display:flex;flex-direction:column;height:100vh;height:var(--appvh,100dvh);position:fixed;
   left:0;right:0;top:0;bottom:0;max-width:680px;margin:0 auto;width:100%;
 }
 header{position:relative;z-index:70;display:flex;flex-direction:column;
@@ -219,7 +219,8 @@ textarea#in:focus{border-color:var(--accent)}
 .sheet.on{display:flex}
 .card{position:relative;background:var(--panel);width:100%;max-width:600px;
   border-radius:var(--r3) var(--r3) 0 0;border-top:1px solid var(--line);
-  padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:88dvh;overflow-y:auto}
+  padding:20px 18px calc(20px + env(safe-area-inset-bottom));
+  max-height:calc(var(--appvh, 100dvh) * .88);overflow-y:auto}
 .card h3{margin:0 0 14px;font-size:15px}
 label{display:block;font-size:12px;color:var(--dim);margin:11px 0 5px}
 input[type=text],input[type=password],select{width:100%;background:var(--panel2);
@@ -595,14 +596,13 @@ body.uni .lab:after{background:linear-gradient(90deg,rgba(139,176,220,.34),rgba(
 .m3 em{font-style:normal;font-size:11px;color:#6f7d8f;margin-left:6px}
 .m3:active{background:rgba(90,169,255,.1);color:#fff}
 
-.kbcard{display:flex;flex-direction:column;height:86vh;max-height:86vh}
-@supports (height:100dvh){.kbcard{height:86dvh;max-height:86dvh}}
-.kbbody{position:relative;flex:1 1 auto;min-height:60vh;overflow:hidden}
-@supports (height:100dvh){.kbbody{min-height:0}}
-.kbpane{position:absolute;top:0;left:0;right:0;bottom:0;min-height:40vh;overflow-y:auto;padding-right:2px;
-  padding-bottom:28px;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;
-  opacity:0;pointer-events:none;visibility:hidden}
-.kbpane.show{opacity:1;pointer-events:auto;visibility:visible}
+.kbcard{display:flex;flex-direction:column;
+  height:calc(var(--appvh, 100dvh) * .86);max-height:calc(var(--appvh, 100dvh) * .86)}
+.kbbody{position:relative;flex:1 1 auto;min-height:0;overflow:hidden}
+.kbpane{display:none;height:100%;min-height:0;overflow-y:auto;overflow-x:hidden;
+  padding-right:2px;padding-bottom:28px;
+  -webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
+.kbpane.show{display:block}
 .kbrow{padding:13px 0;border-bottom:1px solid rgba(255,255,255,.05)}
 .kbrow:last-child{border-bottom:0}
 .kbrow:active{opacity:.75}
@@ -696,13 +696,12 @@ input,textarea{font-size:16px!important}
   /* 知识库：左目录 / 右正文，两栏都可滚 */
   .kbbody{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);
     gap:0;overflow:hidden;min-height:0}
-  #kbList,#kbRead{position:static;opacity:1;visibility:visible;pointer-events:auto;
-    overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
+  #kbList,#kbRead{display:block!important;height:100%;min-height:0;overflow-y:auto;
+    -webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
   #kbList{padding:0 14px 18px 0;border-right:1px solid rgba(255,255,255,.07)}
   #kbRead{padding:0 4px 18px 18px}
-  #kbMap{position:absolute;inset:0;z-index:4;background:var(--panel);opacity:0;visibility:hidden}
-  #kbMap.show{opacity:1;visibility:visible;overflow-y:auto;-webkit-overflow-scrolling:touch;
-    padding:0 6px 20px}
+  #kbMap{position:absolute;inset:0;z-index:4;background:var(--panel);display:none}
+  #kbMap.show{display:block;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 6px 20px}
   #kbBack{display:none}
   #kbViewSeg{display:flex!important}
   #kbBody,#kbProb,#kbPts{max-width:680px}
@@ -1640,6 +1639,20 @@ function bindPlan(){
   refreshPlanHome();
 }
 
+/* 真实可视高度：Android WebView / 平板浏览器上 100vh 常被地址栏撑大，
+   统一用 --appvh 来定卡片高度，避免「卡片比屏幕高、内容被截住划不动」 */
+(function(){
+  function fit(){
+    try{
+      var h=(window.visualViewport&&window.visualViewport.height)||window.innerHeight||0;
+      if(h>200) document.documentElement.style.setProperty('--appvh', Math.round(h)+'px');
+    }catch(e){}
+  }
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', function(){ setTimeout(fit,350); });
+  try{ if(window.visualViewport) window.visualViewport.addEventListener('resize', fit); }catch(e){}
+  fit(); setTimeout(fit,300); setTimeout(fit,1200);
+})();
 function bubble(){
   const w=el('div','msg ai'); const b=el('div','bub','<span class="typing"><i></i><i></i><i></i></span>');
   w.appendChild(b); chat.appendChild(w);
@@ -1987,7 +2000,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.9.0';
+const APP_VER='1.9.1';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
