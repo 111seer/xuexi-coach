@@ -82,6 +82,29 @@ body.uni .rescard mark{background:linear-gradient(180deg,transparent 58%,rgba(13
   font-family:inherit;letter-spacing:.03em}
 body.uni .rescard .go{color:#8bb0dc}
 .rescard .go:active{opacity:.6}
+.aicard{position:relative;border-radius:14px;padding:14px 16px 12px;margin:12px 0;
+  background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015));
+  border:1px solid rgba(255,255,255,.08)}
+.aicard:before{content:'';position:absolute;left:0;top:14px;bottom:14px;width:2px;border-radius:2px;
+  background:linear-gradient(180deg,#c9af83,rgba(201,175,131,.12))}
+body.uni .aicard:before{background:linear-gradient(180deg,#8bb0dc,rgba(139,176,220,.12))}
+.aitags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:11px;color:#767c86;margin-bottom:9px}
+.aitags i{font-style:normal;color:#c9af83;background:rgba(201,175,131,.12);border:1px solid rgba(201,175,131,.22);
+  border-radius:5px;padding:1px 7px;letter-spacing:.03em}
+body.uni .aitags i{color:#9fc2e6;background:rgba(139,176,220,.12);border-color:rgba(139,176,220,.24)}
+.aisaid{margin:0 0 10px;font-size:13.4px;line-height:1.9;color:#e6e2da}
+.aiquote{margin:0 0 10px;padding:9px 12px;border-left:2px solid rgba(255,214,10,.5);
+  background:rgba(255,214,10,.06);border-radius:0 8px 8px 0;font-size:12.8px;line-height:1.9;color:#cdd2da}
+.aisum{margin:0 0 9px;font-size:12.4px;line-height:1.85;color:#8f959f}
+.aicard .go{padding:0;border:0;background:none;color:#c9af83;font-size:12px;font-family:inherit;letter-spacing:.03em}
+body.uni .aicard .go{color:#8bb0dc}
+/* 原文高亮：关键词一处一处标，段落整段变黄 */
+.kbfull mark.hlkw{background:rgba(255,214,10,.32);color:var(--fg);padding:0 1px;border-radius:2px}
+.kbfull mark.hlkw.hlcur{background:rgba(255,196,10,.75);color:#1a1408;box-shadow:0 0 0 2px rgba(255,196,10,.35)}
+.kbfull mark.hlpara{display:inline;background:rgba(255,214,10,.16);box-shadow:0 0 0 6px rgba(255,214,10,.16);
+  border-radius:3px;color:var(--fg)}
+.kbfull p.hlparaP{background:rgba(255,214,10,.12);border-left:2px solid rgba(255,214,10,.6);
+  padding:8px 10px;border-radius:6px}
 .resempty{font-size:12.8px;color:#9aa1ac;line-height:1.9}
 .modebtn{position:relative;padding:5px 12px!important;font-size:12px!important;letter-spacing:.04em;
   border-radius:999px!important;border:1px solid rgba(201,175,131,.45)!important;color:#d8c39a!important}
@@ -784,6 +807,15 @@ input,textarea{font-size:16px}
         <div id="kbProb" class="kbprob"></div>
         <div class="kblabel">要点</div>
         <div id="kbPts" class="kbpts"></div>
+        <div id="kbFind" style="display:none;position:sticky;top:0;z-index:5;margin:6px 0 8px;
+          padding:7px 10px;border-radius:10px;background:rgba(20,24,31,.94);border:1px solid var(--line2);
+          display:flex;align-items:center;gap:10px;font-size:12px;color:var(--mid);backdrop-filter:blur(6px)">
+          <span id="kbFindTxt">1/1</span>
+          <button id="kbFindPrev" class="am" style="padding:2px 10px;border-radius:7px;border:1px solid var(--line2);background:none;color:var(--fg);font-family:inherit">‹</button>
+          <button id="kbFindNext" class="am" style="padding:2px 10px;border-radius:7px;border:1px solid var(--line2);background:none;color:var(--fg);font-family:inherit">›</button>
+          <span style="flex:1"></span>
+          <button id="kbFindClose" style="background:none;border:0;color:var(--dim);font-size:16px">×</button>
+        </div>
         <button class="btn ghost" id="kbToggle" style="margin-top:6px">展开全文</button>
         <div id="kbBody" class="kbfull" style="display:none"></div>
         <button class="btn ghost" id="kbBack" style="margin-top:12px">← 返回目录</button>
@@ -1261,8 +1293,27 @@ chat.addEventListener('click',function(e){
   const b=e.target.closest('[data-art]'); if(!b) return;
   const t=b.dataset.art; if(!t) return;
   const a=(typeof kbByTitle==='function')?kbByTitle(t):null;
-  if(a){ try{ kbOpenArt(a); }catch(_){} }
-  else { try{ toast('这篇还在加载，稍等几秒再点'); }catch(_){} }
+  if(a){ try{ kbOpenArt(a); }catch(_){} return; }
+  // 兜底：这一篇可能属于另一个学段
+  try{
+    const other = (MODE==='uni') ? (window.__KBTEXT__||[]) : (window.__KBUNI__||[]);
+    const norm=function(x){ return String(x||'').replace(/[\s：:·、，,。.（）()《》【】""''\-—…!！?？]/g,''); };
+    const want=norm(t);
+    const hit=other.filter(function(x){
+      const n2=norm(x.t);
+      return n2===want || n2.indexOf(want)>=0 || (want.length>6 && want.indexOf(n2)>=0);
+    })[0];
+    if(hit){
+      toast('这篇在'+(MODE==='uni'?'高中':'大学')+'资料里，已切过去');
+      setMode(MODE==='uni'?'hs':'uni');
+      setTimeout(function(){
+        const a2=kbAll().filter(function(x){ return x.s===hit.s; })[0];
+        if(a2){ try{ kbOpenArt(a2); }catch(_){} }
+      }, 320);
+      return;
+    }
+  }catch(_){}
+  try{ toast('没找到这一篇，可能标题对不上，去知识库搜一下'); }catch(_){}
 });
 /* ================= 自我规划 ================= */
 const PLAN_KEY='xww_plan_v1';
@@ -2613,6 +2664,56 @@ function paraHTML(t){
     return '<p>'+safe.replace(/\n/g,'<br>')+'</p>';
   }).join('');
 }
+/* ===== 自由问：把资料「学会」之后用自己的话回答，不贴原文 ===== */
+function faqProseMap(){
+  if(window.__FAQM__) return window.__FAQM__;
+  const m={}; (window.__FAQOVER__||[]).forEach(function(o){ if(o.art && o.a) m[o.art]=o; });
+  window.__FAQM__=m; return m;
+}
+function localProse(text){
+  const m=faqProseMap();
+  let hit=null;
+  try{ hit=matchFAQ(text); }catch(e){}
+  if(hit && hit.art && m[hit.art]) return m[hit.art].a;
+  let cands=[];
+  try{ cands=(typeof rankArticles==='function')?rankArticles(text,5):[]; }catch(e){ cands=[]; }
+  for(let i=0;i<cands.length;i++){ if(cands[i] && m[cands[i].s]) return m[cands[i].s].a; }
+  // 再退一步：用最像那一篇的要点，用自然口吻串起来
+  const a=cands[0];
+  if(!a) return '这个问题我在资料里没找到对应的说法。换个说法再问一次，或者说得更具体一点，比如卡在哪个环节、哪一科。';
+  const ks=(a.k||[]).slice(0,4);
+  let out='';
+  if(ks.length){
+    out=ks[0]+'\n\n';
+    if(ks.length>1) out+='具体说，'+ks.slice(1).join('；')+'。';
+  }else{
+    out=(a.x||'').slice(0,300);
+  }
+  return out;
+}
+async function aiAnswer(text, b){
+  const ctx=(function(){
+    let hits=[];
+    try{ hits=bm25(text,6)||[]; }catch(e){}
+    const parts=hits.map(function(h){ return (h&&h.c&&h.c.t)?h.c.t:''; }).filter(Boolean);
+    return parts.join('\n---\n').slice(0,6000);
+  })();
+  const sys='你是一个带过很多学生的学长。下面这些材料你已经读过、内化在心里了，它塑造了你看这些问题的方式。\n'+
+    '现在他问你一个问题，你就凭这些东西回答他。\n'+
+    '要求：\n'+
+    '1. 不要引用原文，不要说「根据材料」「原文里」「文章里」「资料显示」，也不要提任何出处、书名、篇名。\n'+
+    '2. 不要罗列要点、不要写小标题、不要用编号清单，就像坐在他旁边说话。\n'+
+    '3. 先把答案给出来，再讲为什么，最后给两三个他能马上做的动作和一句判断标准。\n'+
+    '4. 具体、有数字、有判断；没把握的地方就说没把握，别编。\n'+
+    '5. 篇幅三百到六百字，够用就行。';
+  const user='（下面只是帮你回忆的内容，回答时不要引用它）\n'+ctx+'\n\n他的问题：'+text;
+  const cfgv=cfg();
+  let acc='';
+  await streamXHR(cfgv, {model:cfgv.model||'deepseek-chat',stream:true,
+    messages:[{role:'system',content:sys},{role:'user',content:user}]},
+    function(d){ acc+=d; b.innerHTML=md(acc); chat.scrollTop=chat.scrollHeight; });
+  return acc.trim();
+}
 function composeAnswer(picks,summary,q){
   if(!picks.length){
     return '<div class="scard"><div class="slabel">没对上原文</div><p>这句话在资料里找不到能整段对应的内容。'+
@@ -2776,8 +2877,17 @@ async function go(){
     }catch(e){}
     if((!summary || summary.length<8) && hasKey){ try{ summary=await quickSummary(effQ,picks); }catch(e){} }
     if(!summary || summary.length<8) summary=ruleSummary(picks);
-    acc=composeAnswer(picks,summary)+
-      (hasKey?'':'\n\n（没填 API Key，小结是按原文规则给的；填上 Key 后小结会更贴你的情况）');
+    if(hasKey){
+      try{
+        b.innerHTML='<span class="finding">按资料的理解回答…</span>';
+        acc=await aiAnswer(text, b);
+      }catch(e){
+        acc=localProse(text);
+      }
+    }else{
+      acc=localProse(text);
+    }
+    if(!acc) acc=localProse(text);
     b.innerHTML=md(acc);
     chat.scrollTop=chat.scrollHeight;
   }catch(e){
@@ -2793,7 +2903,7 @@ async function go(){
       (bm25(text,6)||[]).forEach(function(h){ if(h.c&&h.c.a&&rel.indexOf(h.c.a)<0) rel.push(h.c.a); });
     }
   }catch(e){}
-  msgs.push({role:'assistant',content:acc, html:true, rel:rel.slice(0,3)});
+  msgs.push({role:'assistant',content:acc, html:true, rel:(ASKMODE==='free'?[]:rel.slice(0,3))});
   try{ persistChat(); }catch(e){};
   try{ histPush(HIST_C,{t:Date.now(),q:String(text||'').slice(0,300),a:acc,html:1}); histCounts(); }catch(e){}
   busy=false;send.disabled=false;window.__busyAt=0;
@@ -2927,43 +3037,164 @@ function kwSearch(q){
   return out;
 }
 
-// AI检索：把问题拆成词，找原文里最接近的「原句」
-function locateSearch(q){
-  const toks = [...new Set(tk(q||'').filter(function(t){ return !STOP.has(t); }))];
-  if(!toks.length) return [];
+// AI检索：先抽关键词 → 找含关键词的原句 → 看前后文 → 挑最符合的
+/* 关键词表：从标题和要点里学 2~4 字词，避免把「文总」「题怎」这种碎片当词 */
+var KWIDX=null;
+function kwIdx(){
+  if(KWIDX) return KWIDX;
+  const m=Object.create(null);
+  const put=function(t,w){
+    for(let L=2;L<=4;L++){
+      for(let i=0;i+L<=t.length;i++){
+        const g=t.substr(i,L);
+        if(!/^[\u4e00-\u9fff]+$/.test(g)) continue;
+        m[g]=(m[g]||0)+w;
+      }
+    }
+  };
+  kbAll().forEach(function(a){ put(a.t||'',3); (a.k||[]).forEach(function(k){ put(k,1); }); });
+  KWIDX=m; return m;
+}
+var FUNC=/[怎什么是不的了我你他她它就都要会能把被和与或而这那有没还再最很更太真假么样做弄为因所但如果虽然可以需要应该一个些点吗呢吧啊]/;
+function qKeywords(q){
+  const idx=kwIdx();
   const out=[];
+  const src=String(q||'');
+  let i=0;
+  while(i<src.length){
+    let got=null;
+    for(let L=4;L>=2;L--){
+      const g=src.substr(i,L);
+      if(g.length<L) continue;
+      if(!/^[\u4e00-\u9fff]+$/.test(g)) continue;
+      if(FUNC.test(g[0])||FUNC.test(g[g.length-1])) continue;   // 起首/收尾是虚词就不算词
+      if(STOP.has(g)) continue;
+      const minN = (L>=3)?1:2;
+      if((idx[g]||0)>=minN){ got=g; break; }
+    }
+    if(got){ out.push(got); i+=got.length; }
+    else i+=1;
+  }
+  // 去掉被更长词包含的碎片、去重
+  const uniq=[];
+  out.forEach(function(w){ if(uniq.indexOf(w)<0) uniq.push(w); });
+  const finalWords=uniq.filter(function(w){
+    return !uniq.some(function(v){ return v!==w && v.indexOf(w)>=0; });
+  }).sort(function(a,b){ return (idx[b]||0)-(idx[a]||0); });
+  return finalWords.slice(0,6);
+}
+function sentsOf(t){ return (String(t||'').match(/[^。！？\n]+[。！？]?/g)||[]).map(function(x){return x.trim();}).filter(function(x){return x.length>6;}); }
+
+function locateSearch(q){
+  let kws = qKeywords(q);
+  if(!kws.length){
+    kws = [...new Set(tk(q||'').filter(function(t){ return t.length>=2 && !STOP.has(t) && !FUNC.test(t); }))].slice(0,4);
+  }
+  if(!kws.length) return {kws:[], hits:[]};
+  const METHOD=/要|应该|别|先|必须|关键|方法|做|练|记|复习|不要|可以|最好|建议|标准|比如|如果/;
+  const hits=[];
   kbAll().forEach(function(a){
-    const sents = (String(a.x||'').match(/[^。！？\n]+[。！？]?/g)||[]).filter(function(x){ return x.trim().length>12; });
-    let best=null, bestN=0;
-    sents.forEach(function(sn){
-      const low=sn.toLowerCase(); let n=0;
-      toks.forEach(function(t){ if(low.indexOf(t)>=0) n++; });
-      if(n>bestN){ bestN=n; best=sn; }
+    const title=String(a.t||''), ks=(a.k||[]).join(' ');
+    let artHit=0;
+    kws.forEach(function(k){
+      if(title.indexOf(k)>=0) artHit+=3;
+      else if(ks.indexOf(k)>=0) artHit+=1;
     });
-    if(!best || bestN<2) return;
-    out.push({a:a, n:bestN, snip:'…'+esc2(best.trim())+'', hit:0});
+    // 只有这个词和这一篇「主题相关」（出现在标题或要点里）才考虑，避免单字满库乱撞
+    if(kws.length===1 && artHit===0) return;
+    if(kws.length>1 && artHit===0) return;
+    const paras = String(a.x||'').split(/\n+/).map(function(x){return x.trim();}).filter(Boolean);
+    let best=null;
+    paras.forEach(function(p, pi){
+      const ss = sentsOf(p);
+      ss.forEach(function(sn, si){
+        const low=sn;
+        let hit=0; const got=[];
+        kws.forEach(function(k){ if(low.indexOf(k)>=0){ hit++; got.push(k); } });
+        if(!hit) return;
+        const cover=hit/kws.length;
+        let score = hit*100 + cover*60 + artHit*30;
+        if(METHOD.test(sn)) score+=40;                 // 有做法的句子更可能回答问题
+        if(sn.length>=18 && sn.length<=140) score+=15;
+        if(!best || score>best.score){
+          best={score:score, para:p, pi:pi, sent:sn, si:si, ss:ss, hit:hit, cover:cover, got:got,
+                prev: si>0? ss[si-1] : '', next: (si+1<ss.length? ss[si+1] : '')};
+        }
+      });
+    });
+    if(best && (best.hit>=2 || kws.length===1 || artHit>=3)) hits.push(Object.assign({a:a}, best));
   });
-  out.sort(function(x,y){ return y.n-x.n; });
-  return out;
+  hits.sort(function(x,y){ return y.score-x.score; });
+  return {kws:kws, hits:hits};
+}
+
+// 用这一篇的要点里最贴原文的一句，当「这段主要写什么」
+function paraSummary(a, para){
+  const ks = a.k || [];
+  let best='', bestN=-1;
+  ks.forEach(function(k){
+    const kk = tk(k); let n=0;
+    kk.forEach(function(t){ if(para.indexOf(t)>=0) n++; });
+    if(n>bestN){ bestN=n; best=k; }
+  });
+  if(best && bestN>0) return best;
+  const ss = sentsOf(para);
+  return ss.length? ss[0] : para.slice(0,40);
+}
+
+function renderLocate(q){
+  const r = locateSearch(q);
+  const pool = kbAll();
+  if(chat.querySelector('.empty')) chat.innerHTML='';
+  const w=el('div','msg ai');
+  if(!r.hits.length){
+    w.appendChild(el('div','bub','<div class="resempty">没找到能回答「'+esc2(q)+'」的原文。<br>换个说法，或者切「自由问」直接问。<br>'+
+      '<span style="color:#6c727c;font-size:11.5px">共 '+pool.length+' 篇'+(MODE==='uni'?'大学':'高中')+'资料</span></div>'));
+    chat.appendChild(w); chat.scrollTop=chat.scrollHeight; return;
+  }
+  const hits = r.hits.slice(0,5);
+  let h='<div class="reswrap"><div class="reshead">AI 检索 · 关键词 <b>'+r.kws.slice(0,4).map(esc2).join(' / ')+
+        '</b>　命中 <b>'+r.hits.length+'</b> 篇</div>';
+  hits.forEach(function(x){
+    const sum = paraSummary(x.a, x.para);
+    const said = '你问的「'+esc2(q.slice(0,24))+'」，原文的说法是：'+esc2(x.sent)+(x.next && /^(所以|因为|这样|于是|因此|但|而|也就是说)/.test(x.next)? esc2(x.next):'');
+    h+='<div class="aicard">'+
+       '<div class="aitags">关键词：'+x.kws?'':'';
+    h+='<div class="aitags">匹配到的词：'+(x.got||r.kws.filter(function(k){return x.sent.indexOf(k)>=0;})).slice(0,4).map(function(k){return '<i>'+esc2(k)+'</i>';}).join('')+'</div>'+
+       '<p class="aisaid">'+said+'</p>'+
+       '<blockquote class="aiquote">原文完整句：'+esc2(x.sent)+'</blockquote>'+
+       '<p class="aisum">这段主要写：'+esc2(sum)+'</p>'+
+       '<button class="go" data-art="'+esc2(x.a.s)+'" data-para="'+esc2(x.para)+'">看原文（高亮这一段）→</button></div>';
+  });
+  h+='</div>';
+  w.appendChild(el('div','bub',h));
+  chat.appendChild(w);
+  chat.querySelectorAll('.go[data-para]').forEach(function(b){
+    b.onclick=function(){
+      const a=kbAll().filter(function(x){ return x.s===b.dataset.art; })[0];
+      if(a) kbOpenArt(a, {mode:'para', para:b.dataset.para});
+    };
+  });
+  chat.scrollTop=chat.scrollHeight;
 }
 
 function renderSearch(query){
+  const toks = String(query||'').split(/[\s,，、;；]+/).filter(Boolean);
+  const res = kwSearch(query).slice(0,8);
+  const pool = kbAll();
   if(chat.querySelector('.empty')) chat.innerHTML='';
   const w=el('div','msg ai');
-  const label = ASKMODE==='kw' ? '关键词' : 'AI 检索';
-  const res = (ASKMODE==='kw' ? kwSearch(query) : locateSearch(query)).slice(0,8);
-  const pool = kbAll();
   if(!res.length){
-    w.appendChild(el('div','bub','<div class="resempty">没找到「'+esc2(query)+'」。<br>换个词试试，或者切到「自由问」直接问。<br>'+
+    w.appendChild(el('div','bub','<div class="resempty">没找到「'+esc2(query)+'」。<br>换个词试试，或者切「自由问」直接问。<br>'+
       '<span style="color:#6c727c;font-size:11.5px">当前共 '+pool.length+' 篇'+(MODE==='uni'?'大学':'高中')+'资料</span></div>'));
     chat.appendChild(w); chat.scrollTop=chat.scrollHeight; return;
   }
-  let h='<div class="reswrap"><div class="reshead">'+label+' · 命中 <b>'+res.length+'</b> 篇　共 '+pool.length+' 篇资料</div>';
-  res.forEach(function(r,i){
+  let h='<div class="reswrap"><div class="reshead">关键词 · 命中 <b>'+res.length+'</b> 篇　共 '+pool.length+' 篇资料</div>';
+  res.forEach(function(r){
     h+='<div class="rescard"><h5>'+esc2(r.a.t)+
        (r.a.sc?'<span class="tag">'+esc2(r.a.sc)+'</span>':'')+'</h5>'+
-       '<p>'+(ASKMODE==='kw'?r.snip:('「'+r.snip+'」'))+'</p>'+
-       '<button class="go" data-art="'+esc2(r.a.s)+'">看原文 →</button></div>';
+       '<p>'+r.snip+'</p>'+
+       '<button class="go" data-art="'+esc2(r.a.s)+'" data-kw="'+esc2(toks.join('|'))+'">看原文（标黄关键词）→</button></div>';
   });
   h+='</div>';
   w.appendChild(el('div','bub',h));
@@ -2971,7 +3202,9 @@ function renderSearch(query){
   chat.querySelectorAll('.go[data-art]').forEach(function(b){
     b.onclick=function(){
       const a=kbAll().filter(function(x){ return x.s===b.dataset.art; })[0];
-      if(a) kbOpenArt(a);
+      if(!a) return;
+      const ws=(b.dataset.kw||'').split('|').filter(Boolean);
+      kbOpenArt(a, ws.length?{mode:'kw', words:ws}:null);
     };
   });
   chat.scrollTop=chat.scrollHeight;
@@ -2980,7 +3213,8 @@ function renderSearch(query){
 function askGo(){
   const q=input.value.trim();
   if(!q) return;
-  if(ASKMODE==='free'){ go(); return; }   // 自由问走原来的流程
+  if(ASKMODE==='free'){ go(); return; }
+  if(ASKMODE==='locate'){ renderLocate(q); return; }走原来的流程
   input.value=''; input.style.height='auto';
   if(chat.querySelector('.empty')) chat.innerHTML='';
   const w=el('div','msg me'); w.appendChild(el('div','bub',esc(q))); chat.appendChild(w);
@@ -3454,7 +3688,7 @@ function srcFor(title){
 function kbByTitle(t){
   const pool=kbAll();
   if(!t) return null;
-  const norm=function(x){ return String(x||'').replace(/\s+/g,'').replace(/[（(].*?[)）]/g,''); };
+  const norm=function(x){ return String(x||'').replace(/[\s：:·、，,。.（）()《》【】""''\-—…!！?？]/g,''); };
   const want=norm(t);
   for(let i=0;i<pool.length;i++){ if(pool[i] && pool[i].t===t) return pool[i]; }
   for(let i=0;i<pool.length;i++){ if(pool[i] && norm(pool[i].t)===want) return pool[i]; }
@@ -3477,13 +3711,63 @@ function kbFindBest(text){
   });
   return (best && bestScore>=5)?best:null;
 }
-function kbOpenArt(a){
+var KB_HL=null, KB_HITS=[], KB_HITI=0, KB_CUR=null;
+function kbEsc(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){
+  return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+function kbRenderHL(){
+  const body=$('#kbBody'); if(!body) return;
+  const bar=$('#kbFind');
+  if(!KB_HL){ body.textContent=kbFormat((KB_CUR||{}).x||''); if(bar) bar.style.display='none'; return; }
+  const text=(KB_CUR||{}).x||'';
+  const paras=text.split(/\n+/).map(function(x){return x.trim();}).filter(Boolean);
+  let html='';
+  if(KB_HL.mode==='para'){
+    paras.forEach(function(p){
+      if(p===KB_HL.para){ html+='<p class="hlparaP">'+kbEsc(p)+'</p>'; }
+      else { html+='<p>'+kbEsc(p)+'</p>'; }
+    });
+  }else{
+    const words=(KB_HL.words||[]).filter(Boolean).map(function(w){ return w.toLowerCase(); });
+    paras.forEach(function(p){
+      let h=kbEsc(p);
+      words.forEach(function(w){
+        const re=new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');
+        h=h.replace(re,function(m){ return '<mark class="hlkw">'+m+'</mark>'; });
+      });
+      html+='<p>'+h+'</p>';
+    });
+  }
+  body.innerHTML=html;
+  KB_HITS=Array.prototype.slice.call(body.querySelectorAll(KB_HL.mode==='para'?'.hlparaP':'.hlkw'));
+  if(!KB_HITS.length){ if(bar) bar.style.display='none'; return; }
+  if(bar) bar.style.display='flex';
+  kbHitGo(0);
+}
+function kbHitGo(i){
+  if(!KB_HITS.length) return;
+  i=(i+KB_HITS.length)%KB_HITS.length; KB_HITI=i;
+  KB_HITS.forEach(function(el,j){ el.classList.toggle('hlcur', j===i); });
+  const t=KB_HITS[i];
+  if(t){
+    const card=$('#sheetKB .card');
+    if(card){ card.scrollTop += t.getBoundingClientRect().top - card.getBoundingClientRect().top - 120; }
+  }
+  const txt=$('#kbFindTxt'); if(txt) txt.textContent=(i+1)+'/'+KB_HITS.length;
+}
+function kbOpenArt(a, hl){
   if(!a) return false;
-  sheetOpen('sheetKB'); kbOpen(a);
+  kbOpen(a);
+  KB_HL=hl||null;
+  if(KB_HL){
+    const body=$('#kbBody'); if(body) body.style.display='';
+    const tg=$('#kbToggle'); if(tg) tg.textContent='收起全文';
+    setTimeout(function(){ try{ kbRenderHL(); }catch(e){} }, 30);
+  }
   const sh=$('#sheetKB');
   if(sh){ const c=sh.querySelector('.card'); if(c) c.scrollTop=0; }
   return true;
 }
+
 function bandChips(active){
   const box=$('#bandChips'); if(!box) return;
   const ks=['b0','b1','b2','b3'];
@@ -4460,6 +4744,8 @@ function kbFormat(t){
 
 function kbOpen(a){
   if(!a) return;
+  KB_CUR=a;
+  try{ if(KB_HL){ KB_HL=null; const bar=$('#kbFind'); if(bar) bar.style.display='none'; } }catch(e){}
   const set=(id,v)=>{const el=$(id); if(el) el.textContent=v;};
   set('#kbTitle2','');
   set('#kbMeta',(a.sc?a.sc+' · ':'')+a.c+' · '+a.n+' 字');
@@ -4533,7 +4819,14 @@ $('#kbToggle').onclick=()=>{
   const on = b.style.display==='none';
   b.style.display = on?'':'none';
   $('#kbToggle').textContent = on?'收起全文':'展开全文';
+  if(on && KB_HL){ try{ kbRenderHL(); }catch(e){} }
+  if(!on){ const bar=$('#kbFind'); if(bar) bar.style.display='none'; }
 };
+try{
+  $('#kbFindPrev').onclick=function(){ kbHitGo(KB_HITI-1); };
+  $('#kbFindNext').onclick=function(){ kbHitGo(KB_HITI+1); };
+  $('#kbFindClose').onclick=function(){ const bar=$('#kbFind'); if(bar) bar.style.display='none'; };
+}catch(e){}
 $('#kbBack').onclick=()=>{
   // 兜底：列表没渲染出来时给出提示，而不是一片黑
   try{
