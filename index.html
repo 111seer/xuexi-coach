@@ -4400,11 +4400,14 @@ function faqLoad(){
   const auto=(window.__FAQ_AUTO__||[]).concat(window.__FAQ_MORE__||[]);
   const seen={}, out=[];
   const FIX=window.__FAQ_FIX__||{};
+  const OV={};
+  (window.__FAQOVER__||[]).forEach(function(o){ if(o.art) OV[o.art]=o; });
   FAQS.concat(auto).forEach(function(f){
     const k=String(f.q||'').replace(/\s+/g,'').slice(0,14);
     if(!k||seen[k]) return; seen[k]=1;
     // 重写过的答案优先（更详细、更贴问题）
     if(FIX[f.q]) f=Object.assign({},f,{a:FIX[f.q]});
+    if(f.art && OV[f.art]) f=Object.assign({},f,{a:OV[f.art].a, fix:OV[f.art].fix});
     out.push(f);
   });
   return out;
@@ -4445,7 +4448,7 @@ $('#faqList').addEventListener('click',e=>{
   $('#faqTitle').textContent='详细说明';
   $('#faqDq').textContent=f.q;
   try{
-    const sv=(window.__SOLVE__||{})[f.src||''];
+    const sv=f.fix||((MODE==='uni'?(window.__SOLVEU__||{}):(window.__SOLVE__||{}))[f.src||'']);
     const box2=$('#faqSolve');
     if(box2){ if(sv){ box2.style.display=''; box2.innerHTML='<b>这篇解决的是：</b>'+esc(sv); } else box2.style.display='none'; }
   }catch(e){}
@@ -4553,7 +4556,7 @@ document.querySelectorAll('.sheet').forEach(function(sh){
   if(_bm) _bm.onclick=function(){ setMode(MODE==='uni'?'hs':'uni'); };
   var CORE=['kbtext.js','kbsolve.js','faqdata.js','faqauto.js','faqmore.js','faqfix.js',
             'cards.js','findsrc.js','kb_checklist.js','plan_detail.js','subj.js','band.js','misdata.js','kbsec.js','plantext.js','planmap.js',
-            'kbuni.js','faquni.js','unimap.js'];
+            'kbuni.js','faquni.js','unimap.js','faqover.js'];
   var IDXF='kbdata.js';   // 检索索引 5.7MB：最后再拉，别抢首屏带宽
   var IDXUF='kbuniidx.js';
   var ST={total:CORE.length+1,loaded:0,failed:[]};
