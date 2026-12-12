@@ -4459,7 +4459,18 @@ $('#faqList').addEventListener('click',e=>{
     const box2=$('#faqSolve');
     if(box2){ if(sv){ box2.style.display=''; box2.innerHTML='<b>这篇解决的是：</b>'+esc(sv); } else box2.style.display='none'; }
   }catch(e){}
-  $('#faqDa').innerHTML=md(f.a||'（暂无）');
+  $('#faqDa').innerHTML=md(f.a||'（暂无）') +
+    (f.art?'<button class="btn ghost" id="faqGoArt" data-art="'+esc(f.art)+'" style="width:100%;margin:14px 0 0">看这一篇原文 →</button>':'');
+  try{
+    const gb=document.getElementById('faqGoArt');
+    if(gb) gb.onclick=function(){
+      const slug=gb.dataset.art;
+      const a=kbAll().filter(function(x){return x.s===slug;})[0];
+      if(!a){ toast('这一篇还没加载进来'); return; }
+      sheetClose('sheetFaq');
+      try{ kbOpenArt(a); }catch(e){ toast('打开失败，稍后再试'); }
+    };
+  }catch(e){}
   try{
     const j=bandJudge();
     if(j.filled.length||j.total!=null){
