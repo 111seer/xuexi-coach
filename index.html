@@ -225,10 +225,13 @@ input:focus,select:focus{border-color:var(--accent)}
 .row{display:flex;gap:9px}.row>*{flex:1}
 .btn{width:100%;margin-top:18px;padding:14px;border-radius:var(--r2);border:0;
   background:#e9e6df;color:#12151b;font:inherit;font-size:14.5px;font-weight:600;
-  letter-spacing:.04em;cursor:pointer}
+  letter-spacing:.04em;cursor:pointer;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 1px 0 rgba(0,0,0,.28),0 3px 10px rgba(0,0,0,.26);
+  transition:transform .12s ease,box-shadow .12s ease}
 .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.08);color:#9aa1ac;
   font-weight:400;font-size:14px;letter-spacing:.03em}
-.btn:active{opacity:.85}
+.btn:active{opacity:.92;transform:translateY(1px);
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.18),0 0 0 rgba(0,0,0,0)}
 .note{font-size:11.5px;color:var(--dim);line-height:1.55;margin-top:12px;
   background:#151922;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .stat{display:flex;gap:8px;margin:2px 0 4px}
@@ -780,10 +783,10 @@ input,textarea{font-size:16px}
   <div class="card">
     <div class="faqhead"><h3>扫码发给同学</h3></div>
     <div class="lab">安卓安装包</div>
-    <img class="qrshare" src="./qr_android.png" alt="扫码下载安卓安装包">
+    <img class="qrshare" src="./static/qr_android.png" alt="扫码下载安卓安装包">
     <div class="qrcap">ANDROID · APK</div>
     <div class="lab">网页版（苹果用这个）</div>
-    <img class="qrshare" src="./qr_web.png" alt="扫码打开网页版">
+    <img class="qrshare" src="./static/qr_web.png" alt="扫码打开网页版">
     <div class="qrcap">IPHONE / 电脑浏览器</div>
     <button class="btn ghost" id="closeQr">关闭</button>
   </div>
@@ -1934,7 +1937,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.4.1';
+const APP_VER='1.4.2';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
