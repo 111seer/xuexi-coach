@@ -535,6 +535,13 @@ body.uni .lab:after{background:linear-gradient(90deg,rgba(139,176,220,.34),rgba(
 .payid{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:10px;
   color:#6b7079;margin-top:4px;word-break:break-all;user-select:all}
 .payhint{font-size:11px;color:var(--dim);text-align:center;margin:2px 0 0;letter-spacing:.02em}
+/* 答案后面的出处：一行小按钮，点开就是那一篇 */
+.srcline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:13px;
+  font-size:11px;color:var(--dim);letter-spacing:.04em}
+.srclink{background:none;border:1px solid rgba(255,255,255,.13);border-radius:8px;color:#9fb3c8;
+  font:inherit;font-size:11.5px;padding:5px 10px;cursor:pointer;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srclink:active{border-color:rgba(201,175,131,.5);color:#e8ddc6}
 /* 扫码海报：手机上给别人看的，宽一点、白边留够 */
 .qrshare{display:block;width:100%;max-width:272px;margin:0 auto 6px;
   border-radius:12px;box-shadow:0 10px 26px rgba(0,0,0,.36)}
@@ -1940,7 +1947,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.4.4';
+const APP_VER='1.5.0';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -2124,7 +2131,7 @@ function xhrOnce(messages, maxTokens, temp){
 
 /* ① 把问题改写成多个检索式 */
 async function rewriteQueries(q){
-  const p='把下面这个问题改写成 3 个不同的检索式，用来在一份讲"高中学习方法"的资料里搜索。\n'+
+  const p='把下面这个问题改写成 3 个不同的检索式，用来在一份讲"'+(MODE==='uni'?'大学生活与成长':'高中学习方法')+'"的资料里搜索。\n'+
           '要求：每行一个，不要编号不要解释，每条 6-18 字，换不同的说法。\n\n问题：'+q;
   const t=await xhrOnce([{role:'user',content:p}],120,0.3);
   const list=t.split('\n').map(s=>s.replace(/^[\s\d.、)）-]+/,'').replace(/^["「]|["」]$/g,'').trim())
@@ -2392,7 +2399,8 @@ function keywords(q, maxN){
   }
   // 只留词表里真有的词：跨词边界的碎片（如「天熬」「课总」）直接扔掉
   const known=out.filter(function(x){ return x.df>0; });
-  const use=(known.length?known:out);
+  // 只要认得两个以上就用认得的；否则保留全部候选，免得一句话被压成一个「天天」
+  const use=(known.length>=2?known:out);
   use.sort(function(a,b){ return b.w-a.w; });
   const base=use.slice(0, maxN||6);
   const exp=expandQueries(q);
@@ -2650,6 +2658,8 @@ function matchFAQ(q){
     const fix=window.__FAQ_FIX__||{};
     const kws=keywords(q,6);
     if(!kws.length) return null;
+    // 只匹配到一个人人都有的词（天天/上课这种）就等于没看懂，宁可不答
+    if(kws.length<2 && (kws[0].df>6 || kws[0].w<4.2)) return null;
     const tot=kwTotal(kws);
     let best=null, bestS=0;
     all.forEach(function(it){
@@ -3034,7 +3044,7 @@ function askModePaint(){
   const ta=document.getElementById('in');
   if(ta){
     ta.placeholder = ASKMODE==='kw' ? '输关键词，多个用空格隔开'
-      : ASKMODE==='locate' ? '描述你想找的内容，比如：作文怎么练'
+      : ASKMODE==='locate' ? '说说你卡在哪，我按你的意思在资料里找答案'
       : (MODE==='uni' ? '在大学里卡住的事，直接说…' : '说说你现在卡在哪…');
   }
 }
@@ -3127,95 +3137,369 @@ function qKeywords(q){
 }
 function sentsOf(t){ return (String(t||'').match(/[^。！？\n]+[。！？]?/g)||[]).map(function(x){return x.trim();}).filter(function(x){return x.length>6;}); }
 
-function locateSearch(q){
-  let kws = qKeywords(q);
-  if(!kws.length){
-    kws = [...new Set(tk(q||'').filter(function(t){ return t.length>=2 && !STOP.has(t) && !FUNC.test(t); }))].slice(0,4);
+/* ===== 「按意思找答案」：先把一句话翻译成概念，再按段落打分 ===== */
+const CONCEPTS=[
+ ['走神|分心|静不下心|坐不住|学不进去|注意力不集中|发呆|胡思乱想','走神','分心','专注','注意力','杂念'],
+ ['拖延|不想开始|明天再|一直拖|拖到最后|逃避|磨蹭','拖延','开始','先做','行动','启动'],
+ ['记不住|背了就忘|忘得快|记不牢|背不下来','记忆','遗忘','背诵','复习','重复'],
+ ['一考试就|考场上|紧张|手抖|发挥失常|脑子一片空白|怯场','考场','紧张','发挥','心态'],
+ ['粗心|看错|算错|马虎|审题不清','粗心','审题','检查','规范'],
+ ['熬夜|睡不够|犯困|没精神|作息','睡眠','作息','熬夜','精力','困'],
+ ['手机|刷视频|短视频|打游戏|上瘾|控制不住|玩手机','手机','游戏','自控','干扰'],
+ ['偏科|弱科|某一科|拖后腿|拉分','偏科','弱科','短板','单科'],
+ ['刷题|题海|做题慢|不会做|卡题|一道题','刷题','做题','题型','套卷','限时'],
+ ['错题|错题本|反复错|同样的错','错题','复盘','订正','归类'],
+ ['上课听不懂|跟不上|听课|听讲','听课','上课','预习','笔记'],
+ ['作业|写不完|写到半夜|作业多','作业','时间','安排','效率'],
+ ['单词|背单词|词汇|英语差','单词','词汇','英语','记忆'],
+ ['作文|写作|语文','作文','写作','素材','结构'],
+ ['基础差|三百分|低分|零基础|补基础','基础','课本','低分段','补'],
+ ['没动力|提不起劲|不想学|厌学|没兴趣|躺平|摆烂','动力','内驱','意义','兴趣','目标'],
+ ['迷茫|没目标|不知道为了什么|方向','目标','意义','方向','迷茫'],
+ ['自卑|我不行|怀疑自己|太笨|不如人','自信','自我怀疑','价值','自卑'],
+ ['效率低|学得慢|时间不够|一天下来','效率','时间','计划','节奏'],
+ ['计划|安排|日程|时间表','计划','安排','执行','复盘'],
+ ['复习|一轮|二轮|期末|考前','复习','专题','真题','查漏'],
+ ['自律|坚持不了|三天热度|半途而废|毅力','自律','坚持','习惯','反馈'],
+ ['失眠|睡不着|焦虑|情绪|崩溃|难受','情绪','焦虑','睡眠','调节'],
+ ['父母|家长|唠叨|不理解|逼我|吵架|我妈|我爸|家里|吵|骂|吼|管我','父母','家长','沟通','理解','关系'],
+ ['同学|朋友|孤立|人际关系|宿舍|合不来','人际','同学','朋友','关系'],
+ ['老师|班主任|不喜欢老师','老师','沟通','关系'],
+ ['吵|吵架|骂|吼|冷战|闹矛盾|合不来|处不来|不理我|孤立|排挤|舍友|宿舍|同桌','人际','关系','沟通','冲突','边界','同学','朋友'],
+ ['恋爱|喜欢一个人|早恋|暗恋','恋爱','感情','喜欢'],
+ ['绩点|GPA|挂科|学分','绩点','成绩','课程','学分'],
+ ['实习|兼职|打工','实习','兼职','赚钱','能力'],
+ ['简历|面试|求职|offer|找工作','简历','面试','求职','岗位'],
+ ['考研|保研|出国|读研','考研','保研','升学','方向'],
+ ['社团|学生会|社交|人脉','社团','社交','沟通','人脉'],
+ ['专业|转专业|选方向|选课','专业','方向','选择','课程'],
+ ['AI|人工智能|工具','AI','工具','效率','替代'],
+ ['想逃|逃开|躲开|不想面对|抵触|烦|厌恶|抗拒','情绪','回避','启动','压力'],
+ ['一坐下|坐下|打开书|开始学|一坐到','开始','启动','坐下','进入'],
+ ['没效果|没提升|不涨|不见效|白学|学了没用','效果','提分','方法','复盘'],
+ ['写不完|来不及|时间不够|做不完|答不完','时间','分配','节奏','取舍'],
+ ['大题|压轴|最后一题|难题|不会做','大题','压轴','难题','基础'],
+ ['听力|完形|阅读|语法|模板','听力','阅读','完形','语法'],
+ ['受力|电路|公式|实验|方程式','物理','化学','公式','实验'],
+ ['起床|赖床|起不来|早上起','作息','起床','困','精力']
+];
+/* 学科词：问句里点名哪一科，那一科就加权 */
+const SUBJW=['语文','数学','英语','物理','化学','生物','历史','政治','地理',
+             '绩点','考研','保研','简历','面试','实习','社团','兼职'];
+function conceptWords(q){
+  const s=String(q||''), out=[];
+  CONCEPTS.forEach(function(row){
+    const say=row[0].split('|');
+    for(let i=0;i<say.length;i++){
+      if(say[i] && s.indexOf(say[i])>=0){
+        for(let j=1;j<row.length;j++){ if(out.indexOf(row[j])<0) out.push(row[j]); }
+        break;
+      }
+    }
+  });
+  return out;
+}
+function intentOf(q){
+  const s=String(q||'');
+  if(/为什么|为啥|原因|怎么会|凭什么/.test(s)) return 'why';
+  if(/是不是|正常吗|算不算|要紧吗|该不该|可以吗/.test(s)) return 'yesno';
+  if(/是什么|什么意思|有什么区别|区别/.test(s)) return 'what';
+  return 'how';
+}
+const ROLEW={
+  how:/要|先|别|不要|应该|可以|第一步|方法|做法|练|记|拆|安排|标准|建议|每天|固定|换成|停|只做/,
+  why:/因为|原因|本质|其实|根源|导致|所以|正是因为|背后/,
+  yesno:/不是|而是|正常|不必|没关系|关键|重要|真正|大多数/,
+  what:/就是|是指|意思是|本质|定义|区别|不同/
+};
+function pickSentence(para, words, intent){
+  const ss=sentsOf(para);
+  if(!ss.length) return String(para).slice(0,80);
+  let best=null;
+  ss.forEach(function(sn){
+    let hits=0; words.forEach(function(w){ if(sn.indexOf(w)>=0) hits++; });
+    let sc=hits*10 + ((ROLEW[intent]&&ROLEW[intent].test(sn))?5:0);
+    if(sn.length>=16 && sn.length<=110) sc+=3;
+    if(!best||sc>best.sc) best={sn:sn,sc:sc};
+  });
+  return best?best.sn:ss[0];
+}
+function retrieveParas(q, extra){
+  const strong=[], weak=[];
+  const pushS=function(w){ if(w && strong.indexOf(w)<0) strong.push(w); };
+  const pushW=function(w){ if(w && weak.indexOf(w)<0 && strong.indexOf(w)<0) weak.push(w); };
+  conceptWords(q).forEach(pushS);
+  (extra||[]).forEach(function(v){ conceptWords(v).forEach(pushS); });
+  try{ qKeywords(q).forEach(pushW); }catch(e){}
+  (extra||[]).forEach(function(v){ try{ qKeywords(v).forEach(pushW); }catch(e){} });
+  if(!strong.length && !weak.length){
+    try{ [...new Set(tk(q).filter(function(t){ return t.length>=2 && !STOP.has(t) && !FUNC.test(t); }))].forEach(pushW); }catch(e){}
   }
-  if(!kws.length) return {kws:[], hits:[]};
-  const METHOD=/要|应该|别|先|必须|关键|方法|做|练|记|复习|不要|可以|最好|建议|标准|比如|如果/;
+  if(!strong.length && !weak.length) return {kws:[],hits:[]};
+  const subj=SUBJW.filter(function(x){ return String(q).indexOf(x)>=0; });
+  const intent=intentOf(q);
+  let faqArt='';
+  try{
+    const f=matchFAQ(q+' '+strong.join(' '));
+    if(f&&f.src){ const aa=kbByTitle(f.src); if(aa) faqArt=aa.s; }
+  }catch(e){}
   const hits=[];
   kbAll().forEach(function(a){
-    const title=String(a.t||''), ks=(a.k||[]).join(' ');
-    let artHit=0;
-    kws.forEach(function(k){
-      if(title.indexOf(k)>=0) artHit+=3;
-      else if(ks.indexOf(k)>=0) artHit+=1;
+    const title=String(a.t||''), pts=(a.k||[]).join(' ');
+    const hasSubj = subj.length && (title.indexOf(subj[0])>=0 || pts.indexOf(subj[0])>=0);
+    let th=0, ph=0;
+    strong.concat(subj).forEach(function(w){
+      if(title.indexOf(w)>=0) th++;
+      if(pts.indexOf(w)>=0) ph++;
     });
-    // 只有这个词和这一篇「主题相关」（出现在标题或要点里）才考虑，避免单字满库乱撞
-    if(kws.length===1 && artHit===0) return;
-    if(kws.length>1 && artHit===0) return;
-    const paras = String(a.x||'').split(/\n+/).map(function(x){return x.trim();}).filter(Boolean);
+    weak.forEach(function(w){
+      if(title.indexOf(w)>=0) th+=0.5;
+      if(pts.indexOf(w)>=0) ph+=0.5;
+    });
+    const paras=String(a.x||'').split(/\n+/).map(function(x){return x.trim();}).filter(Boolean);
     let best=null;
-    paras.forEach(function(p, pi){
-      const ss = sentsOf(p);
-      ss.forEach(function(sn, si){
-        const low=sn;
-        let hit=0; const got=[];
-        kws.forEach(function(k){ if(low.indexOf(k)>=0){ hit++; got.push(k); } });
-        if(!hit) return;
-        const cover=hit/kws.length;
-        let score = hit*100 + cover*60 + artHit*30;
-        if(METHOD.test(sn)) score+=40;                 // 有做法的句子更可能回答问题
-        if(sn.length>=18 && sn.length<=140) score+=15;
-        if(!best || score>best.score){
-          best={score:score, para:p, pi:pi, sent:sn, si:si, ss:ss, hit:hit, cover:cover, got:got,
-                prev: si>0? ss[si-1] : '', next: (si+1<ss.length? ss[si+1] : '')};
-        }
-      });
+    paras.forEach(function(p,pi){
+      let w0=0; const cov=[];
+      strong.forEach(function(w){ if(p.indexOf(w)>=0){ w0+=1.8; cov.push(w); } });
+      subj.forEach(function(w){ if(p.indexOf(w)>=0){ w0+=1.2; if(cov.indexOf(w)<0) cov.push(w); } });
+      weak.forEach(function(w){ if(p.indexOf(w)>=0){ w0+=0.8; if(cov.indexOf(w)<0) cov.push(w); } });
+      if(!cov.length) return;
+      const sent=pickSentence(p, cov, intent);
+      let sc = w0*34 + cov.length*10 + th*22 + ph*12;
+      if(hasSubj) sc += 26;
+      if(ROLEW[intent] && ROLEW[intent].test(sent)) sc+=14;
+      if(p.length>=30 && p.length<=360) sc+=6;
+      if(pi<=5) sc+=3;
+      if(a.s===faqArt) sc+=40;
+      if(!best||sc>best.score) best={score:sc, para:p, sent:sent, pi:pi, got:cov, cover:cov.length};
     });
-    if(best && (best.hit>=2 || kws.length===1 || artHit>=3)) hits.push(Object.assign({a:a}, best));
+    if(!best) return;
+    if(best.cover<2 && th===0 && !hasSubj && a.s!==faqArt) return;
+    hits.push(Object.assign({a:a}, best));
   });
   hits.sort(function(x,y){ return y.score-x.score; });
-  return {kws:kws, hits:hits};
+  const out=[], seen={};
+  hits.forEach(function(h){ if(seen[h.a.s]) return; seen[h.a.s]=1; out.push(h); });
+  return {kws:strong.concat(weak).slice(0,5), hits:out};
 }
 
-// 用这一篇的要点里最贴原文的一句，当「这段主要写什么」
-function paraSummary(a, para){
-  const ks = a.k || [];
-  let best='', bestN=-1;
-  ks.forEach(function(k){
-    const kk = tk(k); let n=0;
-    kk.forEach(function(t){ if(para.indexOf(t)>=0) n++; });
-    if(n>bestN){ bestN=n; best=k; }
-  });
-  if(best && bestN>0) return best;
-  const ss = sentsOf(para);
-  return ss.length? ss[0] : para.slice(0,40);
+/* ===== 让模型先「读懂」：核心问题 / 想知道的是方法还是原因 / 同义说法 / 一句假设答案 ===== */
+async function understandQuery(q){
+  const p='读懂这个学生真正卡在哪。只输出一个 JSON，不要解释、不要代码块。\n'+
+    '{"core":"一句话说出他真正的问题（10-25字）",'+
+    '"kind":"方法|原因|判断|事实",'+
+    '"terms":["3-6个他会用来描述这件事的词或短句"],'+
+    '"guess":"如果你现在就回答他，第一句会说什么（20-40字）"}\n'+
+    '要求：他嘴上说的常常不是真正卡的。例如「一坐到桌前就想逃」真正的问题是启动困难加上情绪回避；'+
+    '「刷题没效果」可能是没归类错题、也可能是基础不牢，按最可能的那种猜。\n\n问题：'+q;
+  const t=await xhrOnce([{role:'user',content:p}],320,0.2);
+  let j=null; try{ j=JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}')+1)); }catch(e){ return null; }
+  if(!j||!j.core) return null;
+  return {core:String(j.core).slice(0,60), kind:String(j.kind||'方法'),
+          terms:(Array.isArray(j.terms)?j.terms:[]).filter(Boolean).slice(0,6).map(function(x){return String(x).slice(0,16);}),
+          guess:String(j.guess||'').slice(0,120)};
 }
 
-function renderLocate(q){
-  const r = locateSearch(q);
-  const pool = kbAll();
-  if(chat.querySelector('.empty')) chat.innerHTML='';
-  const w=el('div','msg ai');
-  if(!r.hits.length){
-    w.appendChild(el('div','bub','<div class="resempty">没找到能回答「'+esc2(q)+'」的原文。<br>换个说法，或者切「自由问」直接问。<br>'+
-      '<span style="color:#6c727c;font-size:11.5px">共 '+pool.length+' 篇'+(MODE==='uni'?'大学':'高中')+'资料</span></div>'));
-    chat.appendChild(w); chat.scrollTop=chat.scrollHeight; return;
-  }
-  const hits = r.hits.slice(0,5);
-  let h='<div class="reswrap"><div class="reshead">AI 检索 · 关键词 <b>'+r.kws.slice(0,4).map(esc2).join(' / ')+
-        '</b>　命中 <b>'+r.hits.length+'</b> 篇</div>';
-  hits.forEach(function(x){
-    const sum = paraSummary(x.a, x.para);
-    const said = '你问的「'+esc2(q.slice(0,24))+'」，原文的说法是：'+esc2(x.sent)+(x.next && /^(所以|因为|这样|于是|因此|但|而|也就是说)/.test(x.next)? esc2(x.next):'');
-    h+='<div class="aicard">';
-    h+='<div class="aitags">匹配到的词：'+(x.got||r.kws.filter(function(k){return x.sent.indexOf(k)>=0;})).slice(0,4).map(function(k){return '<i>'+esc2(k)+'</i>';}).join('')+'</div>'+
-       '<p class="aisaid">'+said+'</p>'+
-       '<blockquote class="aiquote">原文完整句：'+esc2(x.sent)+'</blockquote>'+
-       '<p class="aisum">这段主要写：'+esc2(sum)+'</p>'+
-       '<button class="go" data-art="'+esc2(x.a.s)+'" data-para="'+esc2(x.para)+'">看原文（高亮这一段）→</button></div>';
+/* 候选段落重排：只留「真的能回答」的，沾边的不算 */
+async function rerankParas(q, hits, ins){
+  const top=hits.slice(0,8);
+  if(top.length<=2) return top;
+  const list=top.map(function(h,i){
+    return '['+i+']《'+h.a.t+'》'+String(h.para).replace(/\s+/g,' ').slice(0,150);
+  }).join('\n');
+  const p='下面几段资料，判断每一段能不能直接回答这个问题。只是沾边不算。0-10 分，只输出 JSON 数组，例如 [{"i":0,"s":8}]。\n\n'+
+    '问题：'+q+(ins&&ins.core?('\n（他真正想知道的：'+ins.core+'）'):'')+'\n\n段落：\n'+list;
+  const t=await xhrOnce([{role:'user',content:p}],400,0);
+  let arr=null;
+  try{ arr=JSON.parse(t.slice(t.indexOf('['), t.lastIndexOf(']')+1)); }catch(e){ return top.slice(0,4); }
+  const m={}; (arr||[]).forEach(function(o){ const i=+o.i, sc=+o.s; if(!isNaN(i)) m[i]=isNaN(sc)?0:sc; });
+  const keep=top.map(function(h,i){ return {h:h, s:m[i]==null?0:m[i]}; })
+                .filter(function(x){ return x.s>=6; })
+                .sort(function(a,b){ return b.s-a.s; })
+                .map(function(x){ return x.h; });
+  return keep.length?keep:top.slice(0,3);
+}
+
+/* 目录级打分：标题 + 「这一篇回答什么问题」 + 要点，命中越密越靠前（不读正文，快） */
+function catalogScore(q, extra){
+  const words=[];
+  const push=function(w){ if(w && words.indexOf(w)<0) words.push(w); };
+  conceptWords(q).forEach(push);
+  (extra||[]).forEach(function(v){ conceptWords(v).forEach(push); });
+  try{ qKeywords(q).forEach(push); }catch(e){}
+  const subj=SUBJW.filter(function(x){ return String(q).indexOf(x)>=0; });
+  const list=kbAll().map(function(a){
+    const head=String(a.t||'')+'　'+String(a.p||'')+'　'+((a.k||[]).join('；'));
+    let sc=0;
+    words.forEach(function(w){ if(head.indexOf(w)>=0) sc+=2; });
+    subj.forEach(function(w){
+      if(String(a.t||'').indexOf(w)>=0) sc+=4;
+      else if(head.indexOf(w)>=0) sc+=2;
+    });
+    return {a:a, s:sc};
   });
-  h+='</div>';
-  w.appendChild(el('div','bub',h));
-  chat.appendChild(w);
-  chat.querySelectorAll('.go[data-para]').forEach(function(b){
+  list.sort(function(x,y){ return y.s-x.s; });
+  return {words:words, subj:subj, list:list};
+}
+
+/* 让模型看「全目录」挑篇：每篇只给标题 + 这篇回答什么问题。
+   资料一共 200 多篇、一万字出头，模型能整篇扫一遍，比任何关键词召回都准 */
+function catalogText(limit){
+  const all=kbAll();
+  const lines=[];
+  let n=0;
+  all.forEach(function(a,i){
+    const line='['+i+'] 《'+String(a.t||'')+'》｜'+String(a.p||'').slice(0,34);
+    if(n+line.length > (limit||26000)) return;
+    n += line.length+1;
+    lines.push(line);
+  });
+  return {lines:lines, total:all.length};
+}
+async function pickArticles(q, ins){
+  const cat=catalogText();
+  if(!cat.lines.length) return null;
+  const p='下面是一份资料的完整目录：每行 [序号] 《标题》｜这一篇回答什么问题。\n'+
+    '这个学生的话常常说不到点上。先判断他真正卡在哪，再通读整个目录，挑出最能回答他的 1 篇（最多 2 篇），最像的排第一。\n'+
+    '只输出 JSON：{"core":"他真正的问题（10-25字）","pick":[序号],"why":"为什么是这一篇（20字内）"}\n'+
+    '如果整个目录里没有一篇能回答他，pick 输出 []，不要选字面沾边的。\n\n'+
+    '他说：'+q+(ins&&ins.core?('\n（已有一个理解：'+ins.core+'）'):'')+'\n\n目录：\n'+cat.lines.join('\n');
+  const t=await xhrOnce([{role:'user',content:p}],240,0.1);
+  let j=null;
+  try{ j=JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}')+1)); }catch(e){ return null; }
+  const all=kbAll();
+  const arts=(Array.isArray(j.pick)?j.pick:[])
+    .map(function(i){ return all[+i]; }).filter(Boolean);
+  return {core:String(j.core||'').slice(0,60), why:String(j.why||'').slice(0,60), arts:arts};
+}
+
+/* 读整篇再回答：一次调用，把原文放进上下文，让它自己组织语言 */
+async function answerWithArticle(q, a, core, onDelta){
+  const text=String(a.x||'').slice(0,4200);
+  const sys=sysBase()+'\n\n【这一条是「手里有一篇资料，读完再回答」】\n'+
+    '- 他问的是：'+q+'\n'+(core?('- 你对他的理解：'+core+'\n'):'')+
+    '- 先用一句话给出结论，再给 2-4 步今天就能做的（带数字或时长），最后一句自查标准。\n'+
+    '- 用你自己的话，不要贴原文，不要说“这篇/原文/资料里说”。\n'+
+    '- 如果这一篇其实答不了他的问题，第一句就说清楚，然后只讲这一篇里最接近的那部分，不要硬套。\n'+
+    '- 不要编原文里没有的数字和结论。\n\n'+
+    '资料《'+a.t+'》：\n'+text;
+  await streamChat(cfg(),[{role:'system',content:sys},{role:'user',content:'我的情况：'+q}],
+    function(d){ onDelta(d); });
+}
+
+/* 段落太长时，围绕命中的那句截一段，别把关键句截掉 */
+function paraCtx(p, sent, max){
+  p=String(p||''); max=max||300;
+  if(p.length<=max) return p;
+  const i=sent?p.indexOf(sent):-1;
+  if(i<0) return p.slice(0,max)+'…';
+  const half=Math.max(50,(max-sent.length)/2);
+  const st=Math.max(0,Math.floor(i-half)), en=Math.min(p.length, Math.ceil(i+sent.length+half));
+  return (st>0?'…':'')+p.slice(st,en)+(en<p.length?'…':'');
+}
+
+/* 答案末尾的出处：小按钮，点开就是那一篇（带那一段的高亮） */
+function srcBlock(hits){
+  const arts=[], seen={};
+  (hits||[]).forEach(function(h){
+    if(!h||!h.a||seen[h.a.s]) return;
+    seen[h.a.s]=1; arts.push({a:h.a, para:h.para||''});
+  });
+  const top=arts.slice(0,2);
+  if(!top.length) return '';
+  return '<div class="srcline"><span>出处</span>'+top.map(function(x){
+    return '<button class="srclink" data-art="'+esc2(x.a.s)+'" data-para="'+esc2(x.para)+'">'+esc2(x.a.t)+'</button>';
+  }).join('')+'</div>';
+}
+function bindSrc(scope){
+  (scope||document).querySelectorAll('.srclink').forEach(function(b){
     b.onclick=function(){
       const a=kbAll().filter(function(x){ return x.s===b.dataset.art; })[0];
-      if(a) kbOpenArt(a, {mode:'para', para:b.dataset.para});
+      if(!a){ toast('这一篇还没加载进来'); return; }
+      kbOpenArt(a, b.dataset.para?{mode:'para', para:b.dataset.para}:null);
     };
   });
+}
+
+/* AI检索：理解问题 → 在资料里找到真正相关的段落 → 用自己的话回答（不是贴原句）
+   有 Key：模型读资料后作答；没 Key：用疑问库里人写好的答案；都没有才退回最接近的一段 */
+async function renderLocate(q){
+  if(chat.querySelector('.empty')) chat.innerHTML='';
+  const uw=el('div','msg me'); uw.appendChild(el('div','bub',esc(q))); chat.appendChild(uw);
+  const w=el('div','msg ai');
+  const b=el('div','bub','<span class="finding">先弄明白你在问什么…</span>');
+  w.appendChild(b); chat.appendChild(w); chat.scrollTop=chat.scrollHeight;
+
+  const c=cfg(); const hasKey=!!(c.api_key&&c.base_url);
+  const pool=kbAll();
+  const extra=[];
+
+  /* ① 离线候选：给没有 Key 的情况兜底用（有 Key 时直接看全目录） */
+  let cat={words:[], subj:[], list:[]};
+  try{ cat=catalogScore(q, extra); }catch(e){}
+  const cands=(cat.list||[]).filter(function(x){ return x.s>0; });
+
+  /* ② 有 Key：把整份目录给模型挑篇 → 读整篇 → 用自己的话回答 */
+  if(hasKey){
+    let picked=null, pickErr=null;
+    try{ picked=await pickArticles(q, null); }catch(e){ picked=null; pickErr=e; }
+    let arts=(picked&&picked.arts&&picked.arts.length)?picked.arts:[];
+    // 模型说没有能回答的：只有关键词得分很高时才勉强用一篇，否则如实说没有
+    if(!arts.length && cands.length && cands[0].s>=12) arts=[cands[0].a];
+    const core=(picked&&picked.core)||'';
+    if(!arts.length){
+      if(pickErr){
+        b.innerHTML='<div class="resempty">这次没连上模型（'+esc2(String((pickErr&&pickErr.message)||'').slice(0,60))+'）。<br>'+
+          '检查一下 Key 或网络，再发一次。</div>';
+        return;
+      }
+      b.innerHTML='<div class="resempty">资料里没有专门讲这件事的一篇。<br>'+
+        '切「自由问」，我按自己的经验跟你聊；或者换个说法我再找一次。</div>';
+      return;
+    }
+    b.innerHTML='<span class="finding">'+(core?esc2(core)+'　':'')+'在读《'+esc2(String(arts[0].t).slice(0,18))+'》…</span>';
+    let acc='';
+    try{
+      await answerWithArticle(q, arts[0], core, function(d){
+        acc+=d; b.innerHTML=md(acc); chat.scrollTop=chat.scrollHeight;
+      });
+    }catch(e){
+      b.innerHTML='<div class="resempty">模型这次没连上（'+esc2(String((e&&e.message)||'').slice(0,60))+'）。<br>'+
+        '可以去设置里检查 Key，或者切「关键词」按原词找。</div>';
+      return;
+    }
+    if(!acc.trim()){ b.innerHTML='<div class="resempty">模型没给出内容，再点一次试试。</div>'; return; }
+    b.innerHTML=md(acc)+srcBlock(arts.map(function(a){ return {a:a, para:''}; }));
+    bindSrc(b); chat.scrollTop=chat.scrollHeight;
+    return;
+  }
+
+  /* ④ 没 Key：先用疑问库里人写好的答案（那是真的在回答） */
+  let faq=null;
+  try{ faq=matchFAQ(q); }catch(e){}
+  if(faq && faq.a && (faq.cov||0)>=0.52){
+    let art=null;
+    try{ art=faq.src?kbByTitle(faq.src):null; }catch(e){}
+    b.innerHTML=md(faq.a)+srcBlock(art?[{a:art,para:''}]:[]);
+    bindSrc(b); chat.scrollTop=chat.scrollHeight;
+    return;
+  }
+
+  /* ⑤ 没 Key 也没对应问答：给最接近的那一篇的要点，别拿一句原文糊弄 */
+  if(cands.length && cands[0].s>=4){
+    const a=cands[0].a;
+    b.innerHTML='<div class="reshead">没接模型：这一篇最接近你问的</div>'+
+      '<p class="aisaid">'+esc2(a.p||a.t)+'</p>'+
+      '<div class="kbpts">'+((a.k||[]).map(function(x,i){
+        return '<div class="pt"><i>'+(i+1)+'</i><span>'+esc2(x)+'</span></div>';
+      }).join('')||'<div class="pt"><i>·</i><span>这一篇没有列要点，点下面看全文</span></div>')+'</div>'+
+      srcBlock([{a:a, para:''}]);
+    bindSrc(b); chat.scrollTop=chat.scrollHeight;
+    return;
+  }
+
+  b.innerHTML='<div class="resempty">没找到能回答「'+esc2(q)+'」的内容。<br>换个说法，或者切「自由问」直接问。<br>'+
+    '<span style="color:#6c727c;font-size:11.5px">共 '+pool.length+' 篇'+(MODE==='uni'?'大学':'高中')+'资料</span></div>';
   chat.scrollTop=chat.scrollHeight;
 }
 
