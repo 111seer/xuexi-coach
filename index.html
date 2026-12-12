@@ -1948,7 +1948,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.5.2';
+const APP_VER='1.6.0';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -3336,6 +3336,19 @@ function bg2(t){
   }
   return out;
 }
+/* 一句话先认标签：这条说的是「人际家庭」还是「睡眠作息」，先定类再算字面 */
+function tagsOf(q){
+  const D=window.__TAGD__||{};
+  const s=String(q||'');
+  const out=[];
+  Object.keys(D).forEach(function(t){
+    const ws=D[t]||[];
+    for(let i=0;i<ws.length;i++){
+      if(ws[i] && s.indexOf(ws[i])>=0){ out.push(t); break; }
+    }
+  });
+  return out;
+}
 function cardFields(c){
   return [
     [((c.sym||[]).join(' '))+' '+((c.q||[]).join(' ')), 3.2],   // 学生原话式的症状/问法
@@ -3360,6 +3373,18 @@ function cardIDF(){
   _CIDF={df:df, n:Math.max(1,n)}; _CIDFMODE=MODE;
   return _CIDF;
 }
+/* 先用标签锁定候选：标签重合数排第一，综合分排第二 */
+function tagFirst(q, extra){
+  const list=cardSearch(q, extra);
+  const qt=tagsOf(q);
+  list.forEach(function(x){
+    let n=0;
+    (x.c.tags||[]).forEach(function(t){ if(qt.indexOf(t)>=0) n++; });
+    x.tagHit=n;
+  });
+  list.sort(function(a,b){ return (b.tagHit-a.tagHit) || (b.sc-a.sc); });
+  return list;
+}
 function cardSearch(q, extra){
   const cards=cardMap();
   const keys=Object.keys(cards);
@@ -3371,6 +3396,7 @@ function cardSearch(q, extra){
   (extra||[]).forEach(function(v){ bg2(v).forEach(addq); });
   if(!qb.length) return [];
   const idf=cardIDF();
+  const qt=tagsOf(q);
   const live={};
   kbAll().forEach(function(a){ if(a&&a.s) live[a.s]=1; });   // 只认当前学段真实存在的篇
   const prepared=keys.filter(function(s){ return live[s]; }).map(function(s){
@@ -3389,7 +3415,15 @@ function cardSearch(q, extra){
     if(!hit) return;
     sc *= (0.55+0.45*hit/qb.length);
     if(strong<1) sc*=0.55;                 // 只命中细碎词的，压下去
-    out.push({s:P.s, c:P.c, sc:sc, hit:hit, strong:strong});
+    // 标签层：说清楚是哪一类就按类加权；明显不是这一类就压下去
+    const ct=P.c.tags||[];
+    let shared=0;
+    qt.forEach(function(t){ if(ct.indexOf(t)>=0) shared++; });
+    if(qt.length){
+      if(shared) sc *= (1 + 0.85*shared);
+      else sc *= 0.38;
+    }
+    out.push({s:P.s, c:P.c, sc:sc, hit:hit, strong:strong, shared:shared, qt:qt});
   });
   out.sort(function(a,b){ return b.sc-a.sc; });
   return out;
@@ -3423,7 +3457,8 @@ async function pickFromCards(q, cards){
   if(!top.length) return null;
   const lines=top.map(function(x,i){
     const c=x.c;
-    return '['+i+'] 《'+String(c.t||'').slice(0,24)+'》｜解决的问题：'+String(c.p||'').slice(0,40)+
+    return '['+i+'] 《'+String(c.t||'').slice(0,24)+'》｜分类：'+(c.cat||'')+(c.subc?('/'+c.subc):'')+
+      (c.tags&&c.tags.length?('｜标签：'+c.tags.join('、')):'')+'｜解决的问题：'+String(c.p||'').slice(0,40)+
       '｜学生原话：'+((c.sym&&c.sym.length?c.sym:c.q)||[]).join('；').slice(0,70)+
       '｜要点：'+((c.k||[]).join('；')).slice(0,80);
   }).join('\n');
@@ -3440,6 +3475,30 @@ async function pickFromCards(q, cards){
     .map(function(x){ return {a:kbAll().filter(function(z){ return z.s===x.s; })[0], card:x.c}; })
     .filter(function(x){ return !!x.a; });
   return {core:String(j.core||'').slice(0,60), why:String(j.why||'').slice(0,60), arts:arts};
+}
+
+/* 读其中几篇，内化后回答：理解 → 结论 → 机制 → 动作 → 自查 → 泛化 */
+async function answerFromArticles(q, picks, onDelta){
+  const parts=picks.map(function(p,i){
+    const a=p.a, c=p.card||{};
+    const meta='【第'+(i+1)+'篇】《'+a.t+'》'+
+      (c.cat?('　分类：'+c.cat+(c.subc?('/'+c.subc):'')+((c.tags&&c.tags.length)?('　标签：'+c.tags.join('、')):'')):'')+'\n'+
+      ((c.k&&c.k.length)?('核心要点：'+c.k.join('；')+'\n'):'')+
+      ((c.sym&&c.sym.length)?('学生原话：'+c.sym.join('；')+'\n'):'');
+    return meta+'正文：'+String(a.x||'').slice(0,2600);
+  }).join('\n\n');
+  const sys=sysBase()+'\n\n【这一次的流程：你已经把下面几篇读完了，现在直接回答他】\n'+
+    '- 不要提“资料/原文/这几篇/文章里说”，就像你自己想过之后的判断。\n'+
+    '- 先一句话说他真正卡的是什么（他的原话常常没说到点上）。\n'+
+    '- 然后给结论（一句话怎么做），再讲为什么（机制，不讲大道理）。\n'+
+    '- 再给 2-4 个今天就能做的动作，每个带数量或时长。\n'+
+    '- 给一句自查标准：做到什么程度算这件事解决了。\n'+
+    '- 最后用一句话泛化：同样卡在这里的人，换一门科、换一个阶段该怎么套。\n'+
+    '- 几篇里说法冲突时，以更具体、带数字的那一篇为准；几篇都没讲到的地方不要编。\n'+
+    '- 如果你读完发现这几篇其实都不对症，第一句就直说，然后只给最接近的那部分建议。\n\n'+
+    '资料：\n'+parts;
+  await streamChat(cfg(),[{role:'system',content:sys},{role:'user',content:'我的情况：'+q}],
+    function(d){ onDelta(d); });
 }
 
 /* 读整篇再回答：一次调用，把原文放进上下文，让它自己组织语言 */
@@ -3505,39 +3564,34 @@ async function renderLocate(q){
 
   /* ① 检索卡打分：每篇压成「解决的问题＋学生原话＋要点＋高频词」，按字段加权 */
   let cards=[];
-  try{ cards=cardSearch(q); }catch(e){ cards=[]; }
+  try{ cards=tagFirst(q); }catch(e){ cards=[]; }
   const cardOf=function(slug){ return (window.__KBCARD__||{})[MODE==='uni'?'uni':'hs'][slug]||{}; };
 
-  /* ② 有 Key：模型从检索卡里挑篇 → 读整篇 + 这一篇的要点 → 用自己的话回答 */
+  /* ② 有 Key：标签锁定几篇 → 模型把几篇一起读完 → 内化后回答 */
   if(hasKey){
-    let picked=null, pickErr=null;
-    try{ picked=await pickFromCards(q, cards); }catch(e){ pickErr=e; }
-    let picks=(picked&&picked.arts)||[];
-    if(!picks.length && cards.length && cards[0].sc>=14){
-      const a0=kbAll().filter(function(z){ return z.s===cards[0].s; })[0];
-      if(a0) picks=[{a:a0, card:cards[0].c}];
-    }
-    const core=(picked&&picked.core)||'';
+    const picks=cards.slice(0,3).map(function(x){
+      const a=kbAll().filter(function(z){ return z.s===x.s; })[0];
+      return a?{a:a, card:x.c}:null;
+    }).filter(Boolean);
     if(!picks.length){
-      b.innerHTML=pickErr
-        ? ('<div class="resempty">这次没连上模型（'+esc2(String((pickErr&&pickErr.message)||'').slice(0,60))+'）。<br>检查一下 Key 或网络，再发一次。</div>')
-        : ('<div class="resempty">资料里没有专门讲这件事的一篇。<br>切「自由问」，我按自己的经验跟你聊；或者换个说法我再找一次。</div>');
+      b.innerHTML='<div class="resempty">资料里没有能对上这个问题的篇目。<br>'+
+        '切「自由问」，我按自己的经验跟你聊；或者换个说法我再找一次。</div>';
       return;
     }
-    const a0=picks[0].a;
-    b.innerHTML='<span class="finding">'+(core?esc2(core)+'　':'')+'在读《'+esc2(String(a0.t).slice(0,18))+'》…</span>';
+    const tagsTxt=(cards[0].c.tags||[]).slice(0,2).join('、');
+    b.innerHTML='<span class="finding">'+(tagsTxt?('按「'+esc2(tagsTxt)+'」找到 '+picks.length+' 篇，正在读…'):('找到 '+picks.length+' 篇，正在读…'))+'</span>';
     let acc='';
     try{
-      await answerWithArticle(q, a0, core, function(d){
+      await answerFromArticles(q, picks, function(d){
         acc+=d; b.innerHTML=md(acc); chat.scrollTop=chat.scrollHeight;
-      }, picks[0].card||cardOf(a0.s));
+      });
     }catch(e){
       b.innerHTML='<div class="resempty">模型这次没连上（'+esc2(String((e&&e.message)||'').slice(0,60))+'）。<br>'+
-        '可以去设置里检查 Key，或者切「关键词」按原词找。</div>';
+        '去设置里检查 Key，或者切「关键词」按原词找。</div>';
       return;
     }
     if(!acc.trim()){ b.innerHTML='<div class="resempty">模型没给出内容，再点一次试试。</div>'; return; }
-    b.innerHTML=md(acc)+srcBlock(picks.map(function(x){ return {a:x.a, para:''}; }));
+    b.innerHTML=md(acc)+srcBlock(picks.slice(0,2).map(function(x){ return {a:x.a, para:''}; }));
     bindSrc(b); chat.scrollTop=chat.scrollHeight;
     return;
   }
@@ -5160,7 +5214,12 @@ function kbOpen(a){
   try{ if(KB_HL){ KB_HL=null; const bar=$('#kbFind'); if(bar) bar.style.display='none'; } }catch(e){}
   const set=(id,v)=>{const el=$(id); if(el) el.textContent=v;};
   set('#kbTitle2','');
-  set('#kbMeta',(a.sc?a.sc+' · ':'')+a.c+' · '+a.n+' 字');
+  try{
+    var cd=(window.__KBCARD__||{})[MODE==='uni'?'uni':'hs']||{};
+    var cc=cd[a.s]||{};
+    var tg=(cc.tags||[]).slice(0,3);
+    set('#kbMeta',(a.sc?a.sc+' · ':'')+a.c+' · '+a.n+' 字'+(tg.length?(' · '+(cc.cat||'')+(tg.length?('/'+tg.join('、')):'')):''));
+  }catch(e){ set('#kbMeta',(a.sc?a.sc+' · ':'')+a.c+' · '+a.n+' 字'); }
   set('#kbTo',a.t);
   const sv2=(window.__SOLVE__||{})[a.t||''];
   set('#kbProb', sv2 ? ('这篇解决的是：'+sv2) : (a.p||'（这一篇是原始记录，见下方全文）'));
