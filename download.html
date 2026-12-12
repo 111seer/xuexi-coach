@@ -2,46 +2,77 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0f14">
 <title>下载学习教练</title>
+<link rel="preconnect" href="https://gcore.jsdelivr.net" crossorigin>
+<link rel="dns-prefetch" href="https://testingcf.jsdelivr.net">
 <style>
 :root{--bg:#0d0f14;--panel:#141821;--fg:#ece8e1;--dim:#8b95a7;--acc:#5aa9ff;--line:rgba(255,255,255,.09);--gold:#c9ae79}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 -apple-system,"Noto Sans CJK SC","PingFang SC",sans-serif;
  padding:34px 20px calc(34px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto}
 h1{font-size:22px;margin:0 0 6px;letter-spacing:.04em}
-p.sub{color:var(--dim);font-size:13px;margin:0 0 26px}
-.lab{font-family:ui-monospace,Menlo,monospace;font-size:10px;letter-spacing:.2em;color:var(--dim);margin:26px 0 12px}
+p.sub{color:var(--dim);font-size:13px;margin:0 0 22px}
+p.sub b{color:var(--gold);font-weight:500}
+.wx{background:rgba(90,169,255,.08);border:1px solid rgba(90,169,255,.22);border-radius:12px;
+ padding:12px 14px;font-size:13px;line-height:1.8;color:#cfd6e0;margin:0 0 22px}
+.wx b{color:var(--acc);font-weight:500}
 a.btn{display:flex;align-items:center;justify-content:space-between;gap:12px;
  background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px 18px;
- color:var(--fg);text-decoration:none;margin-bottom:11px;font-weight:500}
+ color:var(--fg);text-decoration:none;margin-bottom:11px;font-weight:500;-webkit-tap-highlight-color:transparent}
 a.btn:active{border-color:rgba(90,169,255,.5)}
-a.btn small{color:var(--dim);font-weight:400;font-size:12px}
-a.primary{background:#e9e6df;color:#12151b;border:0}
+a.btn small{color:var(--dim);font-weight:400;font-size:12px;white-space:nowrap}
+a.primary{background:#e9e6df;color:#12151b;border:0;padding:19px 18px}
 a.primary small{color:#5b6069}
+.lab{font-family:ui-monospace,Menlo,monospace;font-size:10px;letter-spacing:.2em;color:var(--dim);margin:26px 0 12px}
 .note{font-size:12px;color:var(--dim);line-height:1.9;margin-top:22px}
 .note b{color:#cfd6e0;font-weight:500}
 .back{display:inline-block;margin-top:26px;color:var(--dim);font-size:13px;text-decoration:none;border-bottom:1px solid var(--line)}
+.back a{color:var(--acc);text-decoration:none}
 </style></head>
 <body>
   <h1>学习教练</h1>
-  <p class="sub">先讲怎么学，不替你解题。下面几条线路任选，哪条快用哪条。</p>
+  <p class="sub">先讲怎么学，不替你解题。<span id="ver">v1.10.2</span> · 安卓安装包约 9.7 MB</p>
 
-  <div class="lab">安卓安装包 · 约 9.7 MB</div>
-  <a class="btn primary" href="https://gcore.jsdelivr.net/gh/111seer/xuexi-coach@main/download/coach.apk?v=1101">
-    线路一（推荐，国内快） <small>CDN</small></a>
-  <a class="btn" href="https://testingcf.jsdelivr.net/gh/111seer/xuexi-coach@main/download/coach.apk?v=1101">
+  <p class="wx">在<b>微信</b>里打不开或点不动下载？点右上角 <b>···</b> → <b>在浏览器打开</b>，再点下面的按钮。</p>
+
+  <a class="btn primary" data-l="1" href="https://gcore.jsdelivr.net/gh/111seer/xuexi-coach@main/download/coach.apk?v=1102">
+    下载安装包 <small>推荐线路</small></a>
+
+  <div class="lab">LINE 2 – 4 · 上面的下不动再试</div>
+  <a class="btn" data-l="2" href="https://testingcf.jsdelivr.net/gh/111seer/xuexi-coach@main/download/coach.apk?v=1102">
     线路二 <small>备用 CDN</small></a>
-  <a class="btn" href="https://gh-proxy.com/https://raw.githubusercontent.com/111seer/xuexi-coach/main/download/coach.apk?v=1101">
+  <a class="btn" data-l="3" href="https://gh-proxy.com/https://raw.githubusercontent.com/111seer/xuexi-coach/main/download/coach.apk?v=1102">
     线路三 <small>镜像</small></a>
-  <a class="btn" href="download/coach.apk?v=1101">
+  <a class="btn" data-l="4" href="download/coach.apk?v=1102">
     线路四 <small>原始站（慢）</small></a>
 
   <div class="note">
     <b>装不上？</b><br>
     华为 / 鸿蒙：设置 → 系统和更新 → 纯净模式 → 关掉「增强防护」；
     再进 设置 → 安全 → 更多安全设置 → 安装外部来源应用 → 给浏览器打开开关。<br>
-    <b>不想装？</b>用手机浏览器打开 <a href="../" style="color:var(--acc)">网页版</a>，「添加到主屏幕」就能当 App 用。
+    <b>不想装？</b>手机浏览器打开 <a href="../" style="color:var(--acc)">网页版</a>，菜单里「添加到主屏幕」就能当 App 用。
   </div>
 
   <a class="back" href="../">← 回首页</a>
+
+<script>
+// 记住上次用的线路，回来时标在最前
+try{
+  var last=localStorage.getItem('dl_line');
+  if(last){
+    var el=document.querySelector('a.btn[data-l="'+last+'"]');
+    if(el){ el.innerHTML+=''; var m=document.createElement('small'); m.textContent='上次用的'; m.style.color='#c9ae79'; el.appendChild(m); }
+  }
+  document.querySelectorAll('a.btn').forEach(function(a){
+    a.addEventListener('click',function(){ try{ localStorage.setItem('dl_line',a.dataset.l);}catch(e){} });
+  });
+}catch(e){}
+// 第二次打开秒开：Service Worker 缓存这一页
+if('serviceWorker' in navigator){
+  addEventListener('load',function(){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  });
+}
+</script>
 </body></html>
