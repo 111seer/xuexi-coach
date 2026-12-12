@@ -46,6 +46,43 @@ body.uni .mmnum{color:#d8b57f}
 body.uni .hnavbtn.on,body.uni .chip.on{background:rgba(139,176,220,.16);border-color:rgba(139,176,220,.5);color:#cfe0f2}
 body.uni #btnSubjAll{display:none!important}
 body.uni .subjentry{display:none!important}
+/* ===== 提问方式：关键词 / AI检索 / 自由问 ===== */
+#askmodes{display:flex;gap:8px;padding:0 12px 10px;align-items:center;overflow-x:auto}
+#askmodes::-webkit-scrollbar{display:none}
+#askmodes .am{flex:0 0 auto;padding:7px 16px;border-radius:999px;font-size:13px;font-family:inherit;
+  letter-spacing:.02em;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.02);
+  color:#9aa1ac;transition:.18s ease}
+#askmodes .am:active{transform:scale(.97)}
+#askmodes .am.on{border-color:rgba(201,175,131,.6);color:#f0e4c8;font-weight:600;
+  background:linear-gradient(180deg,rgba(201,175,131,.24),rgba(201,175,131,.10));
+  box-shadow:0 0 0 1px rgba(201,175,131,.12) inset,0 2px 10px rgba(0,0,0,.35)}
+body.uni #askmodes .am.on{border-color:rgba(139,176,220,.6);color:#e2eefb;
+  background:linear-gradient(180deg,rgba(139,176,220,.26),rgba(139,176,220,.10));
+  box-shadow:0 0 0 1px rgba(139,176,220,.14) inset,0 2px 10px rgba(0,0,0,.35)}
+#askmodes .amhint{flex:0 0 auto;font-size:11px;color:#6c727c;letter-spacing:.03em}
+/* 结果卡 */
+.reswrap{font-size:13px}
+.reshead{font-size:12px;color:#767c86;letter-spacing:.04em;margin:2px 0 10px}
+.reshead b{color:#c9af83;font-weight:600}
+body.uni .reshead b{color:#8bb0dc}
+.rescard{position:relative;border-radius:14px;padding:13px 15px 11px 17px;margin:10px 0;
+  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));
+  border:1px solid rgba(255,255,255,.07)}
+.rescard:before{content:'';position:absolute;left:0;top:12px;bottom:12px;width:2px;border-radius:2px;
+  background:linear-gradient(180deg,#c9af83,rgba(201,175,131,.15))}
+body.uni .rescard:before{background:linear-gradient(180deg,#8bb0dc,rgba(139,176,220,.15))}
+.rescard h5{margin:0 0 7px;font-size:13.5px;font-weight:600;color:#eae7e0;line-height:1.5;letter-spacing:.01em}
+.rescard .tag{display:inline-block;font-size:10.5px;color:#8b9099;border:1px solid rgba(255,255,255,.1);
+  border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:1px;letter-spacing:.04em}
+.rescard p{margin:0;font-size:12.8px;line-height:1.95;color:#9aa1ac;letter-spacing:.01em}
+.rescard mark{background:linear-gradient(180deg,transparent 58%,rgba(201,175,131,.42) 58%);
+  color:#eee6d6;padding:0}
+body.uni .rescard mark{background:linear-gradient(180deg,transparent 58%,rgba(139,176,220,.45) 58%);color:#e6f0fb}
+.rescard .go{margin-top:9px;padding:0;border:0;background:none;color:#c9af83;font-size:12px;
+  font-family:inherit;letter-spacing:.03em}
+body.uni .rescard .go{color:#8bb0dc}
+.rescard .go:active{opacity:.6}
+.resempty{font-size:12.8px;color:#9aa1ac;line-height:1.9}
 .modebtn{position:relative;padding:5px 12px!important;font-size:12px!important;letter-spacing:.04em;
   border-radius:999px!important;border:1px solid rgba(201,175,131,.45)!important;color:#d8c39a!important}
 body.uni .modebtn{border-color:rgba(139,176,220,.5)!important;color:#b9d0e8!important}
@@ -637,6 +674,12 @@ input,textarea{font-size:16px}
 <div id="chat"></div>
 
 <footer>
+  <div id="askmodes">
+    <button class="am on" data-am="kw">关键词</button>
+    <button class="am" data-am="locate">AI检索</button>
+    <button class="am" data-am="free">自由问</button>
+    <span class="amhint" id="amhint">输关键词，找原文里的原词</span>
+  </div>
   <div class="composer">
     <textarea id="in" rows="1" placeholder="说说你现在卡在哪…"></textarea>
     <button id="send">↑</button>
@@ -2823,7 +2866,128 @@ input.addEventListener('input',()=>{
 input.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&!e.shiftKey&&!/Mobi/.test(navigator.userAgent)){e.preventDefault();go()}
 });
-send.onclick=go;
+send.onclick=askGo;
+
+// ===== 提问方式三档：关键词（原词）/ AI检索（原句）/ 自由问 =====
+var ASKMODE = (function(){ try{ return localStorage.getItem('xww_askmode')||'kw'; }catch(e){ return 'kw'; } })();
+var AM_HINT = {
+  kw:'输关键词，找原文里的原词',
+  locate:'说一句你想找的内容，挑原文里的原句',
+  free:'随便问，按材料回答'
+};
+function askModePaint(){
+  document.querySelectorAll('#askmodes .am').forEach(function(b){ b.classList.toggle('on', b.dataset.am===ASKMODE); });
+  const h=document.getElementById('amhint');
+  if(h) h.textContent = AM_HINT[ASKMODE]||'';
+  const ta=document.getElementById('in');
+  if(ta){
+    ta.placeholder = ASKMODE==='kw' ? '输关键词，多个用空格隔开'
+      : ASKMODE==='locate' ? '描述你想找的内容，比如：作文怎么练'
+      : '说说你现在卡在哪…';
+  }
+}
+document.querySelectorAll('#askmodes .am').forEach(function(b){
+  b.onclick=function(){
+    ASKMODE=b.dataset.am;
+    try{ localStorage.setItem('xww_askmode', ASKMODE); }catch(e){}
+    askModePaint();
+    b.scrollIntoView({block:'nearest',inline:'center'});
+  };
+});
+
+function esc2(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){
+  return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+
+// 关键词：在原文里找「原词」，返回带上下文的片段
+function kwSearch(q){
+  const toks = String(q||'').split(/[\s,，、;；]+/).filter(Boolean).map(function(t){ return t.toLowerCase(); });
+  if(!toks.length) return [];
+  const out=[];
+  kbAll().forEach(function(a){
+    const text = (a.t||'')+'\n'+(a.x||'');
+    const low = text.toLowerCase();
+    let cnt=0, first=-1;
+    toks.forEach(function(t){
+      let from=0, n=0, pos=-1;
+      while(true){ const i=low.indexOf(t, from); if(i<0) break; if(pos<0) pos=i; n++; from=i+t.length; }
+      cnt+=n;
+      if(pos>=0 && (first<0 || pos<first)) first=pos;
+      if(n===0) cnt=-1;
+    });
+    if(cnt<=0 || first<0) return;
+    const st=Math.max(0, first-70), en=Math.min(text.length, first+140);
+    let snip = (st>0?'…':'')+esc2(text.slice(st,en))+(en<text.length?'…':'');
+    toks.forEach(function(t){
+      const re=new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');
+      snip = snip.replace(re, function(m){ return '<mark>'+m+'</mark>'; });
+    });
+    out.push({a:a, n:cnt, snip:snip, hit:first});
+  });
+  out.sort(function(x,y){ return y.n-x.n; });
+  return out;
+}
+
+// AI检索：把问题拆成词，找原文里最接近的「原句」
+function locateSearch(q){
+  const toks = [...new Set(tk(q||'').filter(function(t){ return !STOP.has(t); }))];
+  if(!toks.length) return [];
+  const out=[];
+  kbAll().forEach(function(a){
+    const sents = (String(a.x||'').match(/[^。！？\n]+[。！？]?/g)||[]).filter(function(x){ return x.trim().length>12; });
+    let best=null, bestN=0;
+    sents.forEach(function(sn){
+      const low=sn.toLowerCase(); let n=0;
+      toks.forEach(function(t){ if(low.indexOf(t)>=0) n++; });
+      if(n>bestN){ bestN=n; best=sn; }
+    });
+    if(!best || bestN<2) return;
+    out.push({a:a, n:bestN, snip:'…'+esc2(best.trim())+'', hit:0});
+  });
+  out.sort(function(x,y){ return y.n-x.n; });
+  return out;
+}
+
+function renderSearch(query){
+  if(chat.querySelector('.empty')) chat.innerHTML='';
+  const w=el('div','msg ai');
+  const label = ASKMODE==='kw' ? '关键词' : 'AI 检索';
+  const res = (ASKMODE==='kw' ? kwSearch(query) : locateSearch(query)).slice(0,8);
+  const pool = kbAll();
+  if(!res.length){
+    w.appendChild(el('div','bub','<div class="resempty">没找到「'+esc2(query)+'」。<br>换个词试试，或者切到「自由问」直接问。<br>'+
+      '<span style="color:#6c727c;font-size:11.5px">当前共 '+pool.length+' 篇'+(MODE==='uni'?'大学':'高中')+'资料</span></div>'));
+    chat.appendChild(w); chat.scrollTop=chat.scrollHeight; return;
+  }
+  let h='<div class="reswrap"><div class="reshead">'+label+' · 命中 <b>'+res.length+'</b> 篇　共 '+pool.length+' 篇资料</div>';
+  res.forEach(function(r,i){
+    h+='<div class="rescard"><h5>'+esc2(r.a.t)+
+       (r.a.sc?'<span class="tag">'+esc2(r.a.sc)+'</span>':'')+'</h5>'+
+       '<p>'+(ASKMODE==='kw'?r.snip:('「'+r.snip+'」'))+'</p>'+
+       '<button class="go" data-art="'+esc2(r.a.s)+'">看原文 →</button></div>';
+  });
+  h+='</div>';
+  w.appendChild(el('div','bub',h));
+  chat.appendChild(w);
+  chat.querySelectorAll('.go[data-art]').forEach(function(b){
+    b.onclick=function(){
+      const a=kbAll().filter(function(x){ return x.s===b.dataset.art; })[0];
+      if(a) kbOpenArt(a);
+    };
+  });
+  chat.scrollTop=chat.scrollHeight;
+}
+
+function askGo(){
+  const q=input.value.trim();
+  if(!q) return;
+  if(ASKMODE==='free'){ go(); return; }   // 自由问走原来的流程
+  input.value=''; input.style.height='auto';
+  if(chat.querySelector('.empty')) chat.innerHTML='';
+  const w=el('div','msg me'); w.appendChild(el('div','bub',esc(q))); chat.appendChild(w);
+  chat.scrollTop=chat.scrollHeight;
+  renderSearch(q);
+}
+try{ askModePaint(); }catch(e){}
 
 $('#btnCfg').onclick=()=>{sheetOpen('sheetCfg');fillCfg();loadKB();try{paintPrec();}catch(e){}};
 $('#closeCfg').onclick=function(){sheetClose('sheetCfg');};
