@@ -567,6 +567,7 @@ body.uni .lab:after{background:linear-gradient(90deg,rgba(139,176,220,.34),rgba(
 #subjChips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 #subjChips .chip{font-size:12.5px;padding:6px 11px;border-radius:999px;background:var(--panel2);color:var(--mid);border:1px solid transparent}
 #subjChips .chip.on{background:rgba(201,169,97,.16);color:#e8ddc6;border-color:rgba(201,169,97,.45)}
+.kbfull-inline{margin-top:12px;font-size:14.5px;line-height:1.95;color:#c9d1db}
 .kbfull{white-space:pre-wrap;font-size:15.5px;line-height:1.95;color:#D3CFC7;
   letter-spacing:.012em;text-align:left;margin-top:12px;padding-top:12px;
   border-top:1px solid rgba(255,255,255,.05);word-break:normal;overflow-wrap:break-word}
@@ -2000,7 +2001,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.9.1';
+const APP_VER='1.9.3';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -4162,7 +4163,9 @@ function kbHitGo(i){
   }
   const txt=$('#kbFindTxt'); if(txt) txt.textContent=(i+1)+'/'+KB_HITS.length;
 }
-function kbOpenArt(a, hl){
+var KB_FROM_FAQ=false;
+function kbOpenArt(a, hl, from){
+  KB_FROM_FAQ = (from==='faq');
   if(!a) return false;
   // 从「疑问」「规划导图」「对话里的篇名」跳进来时，知识库面板可能根本没开过：
   // 先把列表渲染好（返回列表才有东西），再把它打开，否则只会在背后换面板、屏幕上什么都不动
@@ -4178,6 +4181,7 @@ function kbOpenArt(a, hl){
     const tg=$('#kbToggle'); if(tg) tg.textContent='收起全文';
     setTimeout(function(){ try{ kbRenderHL(); }catch(e){} }, 30);
   }
+  try{ const bk=$('#kbBack'); if(bk) bk.textContent = KB_FROM_FAQ ? '← 返回疑问' : '← 返回目录'; }catch(e){}
   const sh=$('#sheetKB');
   if(sh){ const c=sh.querySelector('.card'); if(c) c.scrollTop=0; }
   return true;
@@ -5214,6 +5218,7 @@ $('#btnKB').onclick=()=>{
   const c=$('#sheetKB .card'); if(c) c.scrollTop=0;
 };
 $('#closeKB').onclick=function(){
+  if(KB_FROM_FAQ){ KB_FROM_FAQ=false; try{ sheetClose('sheetKB'); }catch(e){} return; }
   var rd=document.querySelector('#kbRead.show');
   if(rd){ try{ kbPane(KB_PREV||'kbList'); }catch(e){} return; }
   sheetClose('sheetKB');
@@ -5262,6 +5267,7 @@ try{
   };
 }catch(e){}
 $('#kbBack').onclick=()=>{
+  if(KB_FROM_FAQ){ KB_FROM_FAQ=false; try{ sheetClose('sheetKB'); }catch(e){} return; }
   // 兜底：列表没渲染出来时给出提示，而不是一片黑
   try{
     const lb=$('#kbList');
@@ -5332,14 +5338,28 @@ function faqListRender(){
   }).join('') || '<p class="note">没有可展示的条目</p>';
   $('#faqList').style.display='';
   $('#faqDetail').style.display='none';
+  try{ $('#faqRefresh').style.display=''; }catch(e){}
+  try{ FAQ_RENDERED_MODE=MODE; }catch(e){}
 }
-$('#btnFaq').onclick=()=>{sheetOpen('sheetFaq');faqListRender();
-  $('#sheetFaq .card').scrollTop=0};
+var FAQ_RENDERED_MODE=null;
+$('#btnFaq').onclick=()=>{
+  sheetOpen('sheetFaq');
+  if(!faqShown.length || FAQ_RENDERED_MODE!==MODE){
+    faqListRender(); FAQ_RENDERED_MODE=MODE;
+  }else{
+    // 上次停在哪就停在哪：列表还是那 14 条，不重新抽
+    if($('#faqDetail').style.display==='none'){ $('#faqTitle').textContent='常见疑问'; }
+  }
+  try{ $('#faqRefresh').style.display = ($('#faqDetail').style.display==='none')?'':'none'; }catch(e){}
+  $('#sheetFaq .card').scrollTop=0;
+};
 $('#closeFaq').onclick=function(){sheetClose('sheetFaq');};
 $('#faqRefresh').onclick=faqListRender;
 $('#faqBack').onclick=()=>{$('#faqTitle').textContent='常见疑问';
   $('#faqDetail').style.display='none';
-  $('#faqList').style.display='';$('#sheetFaq .card').scrollTop=0};
+  $('#faqList').style.display='';
+  try{ $('#faqRefresh').style.display=''; }catch(e){}
+  $('#sheetFaq .card').scrollTop=0};
 $('#faqList').addEventListener('click',e=>{
   const d=e.target.closest('.faqitem'); if(!d)return;
   const f=faqShown[+d.dataset.i]; if(!f)return;
@@ -5350,16 +5370,37 @@ $('#faqList').addEventListener('click',e=>{
     const box2=$('#faqSolve');
     if(box2){ if(sv){ box2.style.display=''; box2.innerHTML='<b>这篇解决的是：</b>'+esc(sv); } else box2.style.display='none'; }
   }catch(e){}
-  $('#faqDa').innerHTML=md(f.a||'（暂无）') +
-    (f.art?'<button class="btn ghost" id="faqGoArt" data-art="'+esc(f.art)+'" style="width:100%;margin:14px 0 0">看这一篇原文 →</button>':'');
+  // 找这篇对应的原文：优先篇号，其次按标题，最后按问题原话兜底
+  let srcArt=null;
+  try{
+    if(f.art) srcArt=kbAll().filter(function(x){return x.s===f.art;})[0]||null;
+    if(!srcArt && f.src) srcArt=kbByTitle(f.src);
+    if(!srcArt) srcArt=kbFindBest(f.q);
+  }catch(e){}
+  // 详细说明太短的：直接把讲这个问题的那一整篇原文都放上来，不删减
+  let extraHTML='';
+  try{
+    const txt=String(f.a||'');
+    if(txt.length<420 && srcArt){
+      const full=String(srcArt.x||'');
+      if(full.length>200){
+        extraHTML+='<div class="kblabel" style="margin-top:20px">这一篇原文（讲这个问题的那一整段）</div>'+
+          '<div class="kbfull kbfull-inline">'+esc(kbFormat(full))+'</div>';
+      }
+    }
+  }catch(e){}
+  $('#faqDa').innerHTML=md(f.a||'（暂无）')+extraHTML +
+    (srcArt?'<button class="btn ghost" id="faqGoArt" data-art="'+esc(srcArt.s)+'" style="width:100%;margin:14px 0 0">看这一篇原文 →</button>':'');
+
   try{
     const gb=document.getElementById('faqGoArt');
     if(gb) gb.onclick=function(){
       const slug=gb.dataset.art;
       const a=kbAll().filter(function(x){return x.s===slug;})[0];
       if(!a){ toast('这一篇还没加载进来'); return; }
-      sheetClose('sheetFaq');
-      try{ kbOpenArt(a); }catch(e){ toast('打开失败，稍后再试'); }
+      // 不先关疑问面板：知识库盖在上面，关掉它自然退回这条疑问
+      try{ kbOpenArt(a, null, 'faq'); }catch(e){ toast('打开失败，稍后再试'); }
+      try{ const bk=$('#kbBack'); if(bk) bk.textContent='← 返回疑问'; }catch(e){}
     };
   }catch(e){}
   try{
