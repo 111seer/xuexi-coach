@@ -832,7 +832,7 @@ input,textarea{font-size:16px}
         <div id="kbPts" class="kbpts"></div>
         <div id="kbFind" style="display:none;position:sticky;top:0;z-index:5;margin:6px 0 8px;
           padding:7px 10px;border-radius:10px;background:rgba(20,24,31,.94);border:1px solid var(--line2);
-          display:flex;align-items:center;gap:10px;font-size:12px;color:var(--mid);backdrop-filter:blur(6px)">
+          align-items:center;gap:10px;font-size:12px;color:var(--mid);backdrop-filter:blur(6px)">
           <span id="kbFindTxt">1/1</span>
           <button id="kbFindPrev" class="am" style="padding:2px 10px;border-radius:7px;border:1px solid var(--line2);background:none;color:var(--fg);font-family:inherit">‹</button>
           <button id="kbFindNext" class="am" style="padding:2px 10px;border-radius:7px;border:1px solid var(--line2);background:none;color:var(--fg);font-family:inherit">›</button>
@@ -1937,7 +1937,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.4.2';
+const APP_VER='1.4.3';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -3797,6 +3797,13 @@ function kbHitGo(i){
 }
 function kbOpenArt(a, hl){
   if(!a) return false;
+  // 从「疑问」「规划导图」「对话里的篇名」跳进来时，知识库面板可能根本没开过：
+  // 先把列表渲染好（返回列表才有东西），再把它打开，否则只会在背后换面板、屏幕上什么都不动
+  try{
+    if(!document.querySelector('#kbList .faqitem')){ kbCat='全部'; kbSub='全部'; kbView='list'; kbRender(); }
+  }catch(e){}
+  var sh0=document.getElementById('sheetKB');
+  if(sh0 && !sh0.classList.contains('on')){ try{ sheetOpen('sheetKB'); }catch(e){ sh0.classList.add('on'); } }
   kbOpen(a);
   KB_HL=hl||null;
   if(KB_HL){
