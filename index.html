@@ -46,18 +46,20 @@ body.uni .mmnum{color:#d8b57f}
 body.uni .hnavbtn.on,body.uni .chip.on{background:rgba(139,176,220,.16);border-color:rgba(139,176,220,.5);color:#cfe0f2}
 body.uni #btnSubjAll{display:none!important}
 body.uni .subjentry{display:none!important}
-/* ===== 提问方式：关键词 / AI检索 / 自由问 ===== */
+/* ===== 提问方式：关键词 / AI检索 ===== */
 /* 三档提问：不再用药丸，改成一行文字 + 一条细下划线（更安静） */
-#askmodes{display:flex;gap:24px;padding:1px 20px 8px;align-items:baseline;overflow-x:auto}
+#askmodes{display:flex;gap:38px;padding:2px 20px 9px;align-items:baseline;
+  justify-content:center;overflow-x:auto}
 #askmodes::-webkit-scrollbar{display:none}
-#askmodes .am{flex:0 0 auto;position:relative;padding:2px 0 6px;border:0;background:none;
-  border-radius:0;font-family:inherit;font-size:13px;letter-spacing:.06em;
-  color:#6f7680;transition:color .3s ease}
+#askmodes .am{flex:0 0 auto;position:relative;padding:4px 2px 8px;border:0;background:none;
+  border-radius:0;font-family:inherit;font-size:14px;letter-spacing:.1em;
+  color:#6b7178;transition:color .3s ease}
 #askmodes .am:active{color:#c9af83}
 #askmodes .am.on{color:#e8e2d6;font-weight:500}
-#askmodes .am.on:after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;
-  background:linear-gradient(90deg,rgba(201,175,131,.85),rgba(201,175,131,.15));
-  animation:amIn .28s ease both}
+#askmodes .am.on:after{content:"";position:absolute;left:0;right:0;bottom:0;height:1.5px;
+  border-radius:2px;
+  background:linear-gradient(90deg,rgba(201,175,131,.9),rgba(201,175,131,.2));
+  animation:amIn .3s cubic-bezier(.22,.61,.36,1) both}
 body.uni #askmodes .am:active{color:#8bb0dc}
 body.uni #askmodes .am.on{color:#e4eefa}
 body.uni #askmodes .am.on:after{background:linear-gradient(90deg,rgba(139,176,220,.9),rgba(139,176,220,.12))}
@@ -148,7 +150,7 @@ header h1{white-space:nowrap}
   -webkit-overflow-scrolling:touch;display:flex;flex-direction:column}
 .msg{max-width:100%;margin:0 0 16px;display:flex;flex-direction:column}
 .msg.me{align-items:flex-end}
-.bub{padding:12px 15px;font-size:15.5px;line-height:1.78;border-radius:var(--r2);
+.bub{padding:13px 16px;font-size:15.5px;line-height:1.82;border-radius:var(--r2);
   white-space:pre-wrap;word-break:break-word;max-width:100%;letter-spacing:.008em}
 .me .bub{background:var(--accent);color:#fff;border-bottom-right-radius:5px}
 .ai .bub{background:var(--panel2);border:1px solid var(--line);border-bottom-left-radius:5px}
@@ -196,17 +198,19 @@ body.uni .stghint{display:none!important}
 .suplink{display:none}
 .try{display:none}
 
-footer{flex:0 0 auto;padding:9px 12px calc(9px + env(safe-area-inset-bottom));
+footer{flex:0 0 auto;padding:10px 14px calc(10px + env(safe-area-inset-bottom));
   border-top:1px solid rgba(255,255,255,.05);background:var(--panel)}
 .composer{background:var(--panel2);border:1px solid transparent;border-radius:var(--r2);transition:border-color .18s}
 .composer:focus-within{border-color:rgba(90,169,255,.45)}
 .composer{display:flex;gap:8px;align-items:flex-end}
 textarea#in{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--fg);
-  border-radius:12px;padding:11px 13px;font:inherit;font-size:15px;resize:none;
-  max-height:132px;min-height:44px;outline:none}
+  border-radius:14px;padding:12px 14px;font:inherit;font-size:15px;resize:none;
+  max-height:132px;min-height:46px;outline:none;letter-spacing:.01em}
 textarea#in:focus{border-color:var(--accent)}
-#send{width:46px;height:44px;border-radius:12px;border:0;background:var(--accent);color:#fff;
-  font-size:17px;cursor:pointer;flex:0 0 auto}
+#send{width:46px;height:46px;border-radius:14px;border:0;background:var(--accent);color:#fff;
+  font-size:17px;cursor:pointer;flex:0 0 auto;
+  box-shadow:0 2px 10px rgba(90,169,255,.28)}
+#send:active{transform:translateY(1px)}
 #send:disabled{opacity:.4}
 .hint{display:none}
 
@@ -717,7 +721,6 @@ input,textarea{font-size:16px}
   <div id="askmodes">
     <button class="am on" data-am="kw">关键词</button>
     <button class="am" data-am="locate">AI检索</button>
-    <button class="am" data-am="free">自由问</button>
   </div>
   <div class="composer">
     <textarea id="in" rows="1" placeholder="说说你现在卡在哪…"></textarea>
@@ -831,21 +834,22 @@ input,textarea{font-size:16px}
       <div id="kbList" class="kbpane show"></div>
       <div id="kbMap" class="kbpane map"></div>
       <div id="kbRead" class="kbpane">
+        <div id="kbFind" style="display:none;position:sticky;top:-2px;z-index:8;margin:0 0 10px;
+          padding:8px 10px;border-radius:11px;background:rgba(18,22,29,.97);border:1px solid var(--line2);
+          align-items:center;gap:10px;font-size:12px;color:var(--mid);backdrop-filter:blur(8px);
+          box-shadow:0 6px 18px rgba(0,0,0,.35)">
+          <span id="kbFindTxt" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em">1/1</span>
+          <button id="kbFindPrev" style="padding:3px 13px;border-radius:8px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--fg);font-size:15px;line-height:1.1">‹</button>
+          <button id="kbFindNext" style="padding:3px 13px;border-radius:8px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--fg);font-size:15px;line-height:1.1">›</button>
+          <span style="flex:1"></span>
+          <button id="kbFindClose" style="background:none;border:0;color:var(--dim);font-size:17px">×</button>
+        </div>
         <div id="kbMeta" style="font-size:12px;color:var(--dim);margin-bottom:6px"></div>
         <div id="kbTo" style="font-size:17px;font-weight:700;line-height:1.45;margin:0 0 12px"></div>
         <div class="kblabel">这一篇解决什么问题</div>
         <div id="kbProb" class="kbprob"></div>
         <div class="kblabel">要点</div>
         <div id="kbPts" class="kbpts"></div>
-        <div id="kbFind" style="display:none;position:sticky;top:0;z-index:5;margin:6px 0 8px;
-          padding:7px 10px;border-radius:10px;background:rgba(20,24,31,.94);border:1px solid var(--line2);
-          align-items:center;gap:10px;font-size:12px;color:var(--mid);backdrop-filter:blur(6px)">
-          <span id="kbFindTxt">1/1</span>
-          <button id="kbFindPrev" class="am" style="padding:2px 10px;border-radius:7px;border:1px solid var(--line2);background:none;color:var(--fg);font-family:inherit">‹</button>
-          <button id="kbFindNext" class="am" style="padding:2px 10px;border-radius:7px;border:1px solid var(--line2);background:none;color:var(--fg);font-family:inherit">›</button>
-          <span style="flex:1"></span>
-          <button id="kbFindClose" style="background:none;border:0;color:var(--dim);font-size:16px">×</button>
-        </div>
         <button class="btn ghost" id="kbToggle" style="margin-top:6px">展开全文</button>
         <div id="kbBody" class="kbfull" style="display:none"></div>
         <button class="btn ghost" id="kbBack" style="margin-top:12px">← 返回目录</button>
@@ -1079,6 +1083,17 @@ function convPersist(){
   try{ localStorage.setItem(CUR_KEY, CUR_ID); }catch(e){}
 }
 function persistChat(){ try{ saveMsgs(); convPersist(); }catch(e){} }
+/* 一问一答记下来：对话抽屉靠 msgs，问答记录靠 HIST_C，两边都要有 */
+function noteTurn(q, payload, isHtml){
+  try{
+    msgs.push({role:'user', content:q});
+    msgs.push({role:'assistant', content:payload, html:!!isHtml});
+    persistChat();
+    var txt=String(payload).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+    histPush(HIST_C, {t:Date.now(), q:String(q).slice(0,120), a:txt.slice(0,600)});
+    histCounts();
+  }catch(e){}
+}
 function convRestore(){
   const a=convAll();
   if(!a.length){
@@ -1276,7 +1291,7 @@ const EMPTY=`<div class="empty">
   </div>
   <div class="prompt">
     <h2>你现在最想解决什么？</h2>
-    <p>直接说，越具体越好；说不清也没关系，我会问你</p>
+    <p>说清你现在卡在哪一步，我用资料里的经验答你</p>
     <div class="stghint" id="stgHint"></div>
   </div>
 </div>`;
@@ -1285,8 +1300,7 @@ function render(){
   chat.innerHTML='';
   if(!msgs.length){
     chat.innerHTML=EMPTY;
-    try{ bindTry(); }catch(e){}
-    try{ bindPlan(); }catch(e){}
+        try{ bindPlan(); }catch(e){}
     try{ renderQuote(); }catch(e){
       // 引言数据没到也不能白屏
       var t2=document.querySelector('#qText'), s3=document.querySelector('#qSrc');
@@ -1306,20 +1320,6 @@ function render(){
   chat.scrollTop=chat.scrollHeight;
 }
 chat.addEventListener('click',function(e){
-  const clr=e.target.closest('[data-clr]');
-  if(clr){
-    const st=window.__CLR__; if(!st) return;
-    const idx=+clr.dataset.clr;
-    const pick=st.opts[idx]; if(!pick) return;
-    const typ=st.typs&&st.typs[idx];
-    window.__CLR__=null;
-    try{
-      const askStr = typ ? (pick+'，具体该怎么做') : pick;
-      input.value=(String(askStr).length>6? askStr : (st.q+' '+pick));
-      go();
-    }catch(_){}
-    return;
-  }
   const b=e.target.closest('[data-art]'); if(!b) return;
   if(b.classList && b.classList.contains('go')) return;   // 检索结果卡自己处理（带段落高亮）
   const t=b.dataset.art; if(!t) return;
@@ -1600,7 +1600,6 @@ function bindPlan(){
   if(ct) ct.onclick=function(){ sheetClose('sheetPlanText'); };
   refreshPlanHome();
 }
-function bindTry(){document.querySelectorAll('.try button').forEach(b=>b.onclick=()=>{input.value=b.dataset.q;go()})}
 
 function bubble(){
   const w=el('div','msg ai'); const b=el('div','bub','<span class="typing"><i></i><i></i><i></i></span>');
@@ -1624,6 +1623,7 @@ function resetRetrievalCaches(){
   BIGRAM_DF=null; BIGRAM_N=0; BIGRAM_MODE=null;
   KWIDX=null; KWIDX_MODE=null;
   _CIDF=null; _CIDFMODE=null;
+  _CATCACHE=null; _CATMODE=null;
 }
 function kbAll(){ return MODE==='uni' ? (window.__KBUNI__||[]) : (window.__KBTEXT__||[]); }
 function kbCatList(){ return MODE==='uni' ? UNI_CATS : HS_CATS; }
@@ -1948,7 +1948,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.6.0';
+const APP_VER='1.8.0';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -2709,7 +2709,7 @@ function paraHTML(t){
     return '<p>'+safe.replace(/\n/g,'<br>')+'</p>';
   }).join('');
 }
-/* ===== 自由问：把资料「学会」之后用自己的话回答，不贴原文 ===== */
+/* ===== 取词与改写工具（AI检索在用） ===== */
 function _kbn(x){ return String(x||'').replace(/[\s：:·、，,。.（）()《》【】""''\-—…!！?？]/g,''); }
 function faqProseMap(){
   if(window.__FAQM__) return window.__FAQM__;
@@ -2807,161 +2807,6 @@ async function quickSummary(q,picks){
   catch(e){ return ''; }
 }
 
-async function go(){
-  const text=input.value.trim();
-  if(busy && Date.now()-(window.__busyAt||0)>90000){ busy=false; send.disabled=false; }  // 卡死自愈
-  if(busy){ toast('上一个问题还在回答，稍等一下'); return; }
-  if(!text)return;
-  let c=cfg();
-  // 地址/模型缺失但 Key 有：直接补默认并写回，不用再让用户去点保存
-  if(c.api_key && (!c.base_url || !c.model)){
-    c=Object.assign({}, c, {base_url:c.base_url||'https://api.deepseek.com/v1',
-                            model:c.model||'deepseek-chat'});
-    setCfg(c);
-  }
-  // 页面输入框里刚填了 Key 但没点保存：这里兜一次，直接存
-  const typedKey=($('#apiKey')&&$('#apiKey').value||'').trim();
-  if(!c.api_key && typedKey){
-    c=Object.assign({}, c, {api_key:typedKey,
-        base_url:($('#baseUrl').value||'').trim()||'https://api.deepseek.com/v1',
-        model:($('#model').value||'').trim()||'deepseek-chat'});
-    setCfg(c);
-  }
-  const hasKey=!!(c.api_key && c.base_url);
-
-  busy=true;window.__busyAt=Date.now();send.disabled=true;
-  input.value='';input.style.height='auto';
-  msgs.push({role:'user',content:text});
-  try{ persistChat(); }catch(e){}
-  render();
-  const b=bubble();
-  let acc='';
-  try{
-    b.innerHTML='<span class="finding">正在从知识库里找最对症的原文…</span>';
-    const prevList=msgs.slice(0,-1);
-    const prevCtx=prevList.filter(function(m){return m.role==='user';}).slice(-2)
-                     .map(function(m){return m.content;}).join(' ｜ ');
-    const prevAns=prevList.filter(function(m){return m.role==='assistant';}).slice(-1)
-                     .map(function(m){return String(m.content||'').slice(0,220);}).join(' ');
-    let qs=[text];
-    if(hasKey){
-      try{ qs=await rewriteQueries(prevCtx?('上一轮在问：'+prevCtx+'　现在追问：'+text):text); }
-      catch(e){ qs=[text]; }
-    }
-    if(prevCtx) qs.push(prevCtx);
-    if(prevAns) qs.push(prevAns);
-    // 「一句话说不清」是常态：太笼统就先反问一句，让他从候选里点
-    const forced=(String(text).match(/^按《(.+?)》/)||[])[1]||'';
-    let qtypes=[];
-    try{ qtypes=queryTypes(text); }catch(e){}
-    let clarifyArts=[];
-    if(!forced){
-      let weak=false;
-      try{
-        const k0=keywords(text,4).filter(function(k){ return k.df>0; });
-        const len=String(text).replace(/\s/g,'').length;
-        // 只要判得出问题类型，就不算笼统——「刷题应该怎么刷」这种就该直接答
-        weak=(len<=8 && qtypes.length===0 && k0.length<2);
-      }catch(e){}
-      if(weak){
-        let opts=[];
-        if(qtypes.length>=2){
-          opts=qtypes.slice(0,3).map(function(t){ return {q:TYPE_SAY[t]||t, typ:t}; });
-        }
-        if(opts.length<2){ try{ opts=clarifyOptions(text,3); }catch(e){} }
-        if(opts.length<2){
-          try{ opts=rankArticles(text,3).map(function(a){ return {q:a.t, src:a.t}; }); }catch(e){ opts=[]; }
-        }
-        if(opts.length>=2){
-          b.innerHTML='<div class="clrcard"><div class="clrlabel">先确认一下</div>'+
-            '<p style="margin:0 0 10px;font-size:13.5px;line-height:1.7;color:#b9c2d0">你这句话能对上好几种情况，选一个最像的，我按那个讲：</p>'+
-            '<div class="clrwrap">'+opts.map(function(o,i){
-               return '<button class="clrbtn" data-clr="'+i+'"><i>'+(i+1)+'</i><em>'+
-                      esc(String(o.q).slice(0,44))+'</em><b>›</b></button>';
-            }).join('')+'</div>'+
-            '<div class="clrfoot">都不像的话，把具体那句发我，比如「上课听得懂，作业写不出来」「一坐到桌前就想逃」。</div></div>';
-          window.__CLR__={q:text, opts:opts.map(function(o){ return o.q; }), typs:opts.map(function(o){ return o.typ||''; })};
-          busy=false; send.disabled=false; window.__busyAt=0;
-          return;
-        }
-      }
-    }
-
-    // 这一句本身有没有实词；没有就把上文拼进来一起检索
-    let effQ=text;
-    try{
-      const curK=keywords(text,4).filter(function(k){ return k.df>0; });
-      const ctxTx=(prevCtx+' '+prevAns).trim();
-      // 本句里有明确的实词（语料里少见但存在的词）→ 说明他自己换了话题，别把上文拖进来
-      const strongK=curK.filter(function(k){ return k.df<=12 && k.w>2.2; });
-      if(strongK.length>=1) effQ=text;
-      else if(curK.length<2 && ctxTx) effQ=(ctxTx+' '+text).slice(0,600);
-    }catch(e){}
-    let faqHit=null;
-    try{ faqHit=matchFAQ(effQ); }catch(e){}
-    if(faqHit && faqHit.a) qs.push(String(faqHit.a).slice(0,140));
-    let cands=[];
-    try{ cands=searchMulti(qs); }catch(e){ cands=[]; }
-    let top=cands;
-    if(hasKey && cands.length>4){
-      try{ top=await rerankCands(text,cands); }catch(e){ top=cands.slice(0,8); }
-    }else{
-      top=cands.slice(0,8);
-    }
-    window.__PICKS__=top;
-    let sticky='';
-    try{
-      const lastA=msgs.slice(0,-1).filter(function(m){return m.role==='assistant';}).slice(-1)[0];
-      if(lastA && lastA.rel && lastA.rel.length) sticky=lastA.rel[0];
-    }catch(e){}
-    // 疑问库先定意图：命中的那条答案本身就是「这个情况的正确说法」，拿去补充检索词
-    let effQ2=effQ;
-    if(faqHit && faqHit.a) effQ2=(effQ+' '+String(faqHit.a).slice(0,160)).slice(0,700);
-    let picks=selectExcerpts(top,2,effQ2,forced||(faqHit&&faqHit.src)||'',sticky);
-    if(!picks.length) picks=selectExcerpts(top,2,effQ,(faqHit&&faqHit.src)||'',sticky);
-    let summary='';
-    // 先用疑问库里最贴近的一条当小结（它就是为这类问题写的）
-    try{
-      const hit=faqHit;
-      if(hit && hit.a){
-        const sents=String(hit.a).match(/[^。！？]+[。！？]?/g)||[];
-        summary=sents.slice(0,2).join('').trim().slice(0,180);
-      }
-    }catch(e){}
-    if((!summary || summary.length<8) && hasKey){ try{ summary=await quickSummary(effQ,picks); }catch(e){} }
-    if(!summary || summary.length<8) summary=ruleSummary(picks);
-    if(hasKey){
-      try{
-        b.innerHTML='<span class="finding">按资料的理解回答…</span>';
-        acc=await aiAnswer(text, b);
-      }catch(e){
-        acc=localProse(text);
-      }
-    }else{
-      acc=localProse(text);
-    }
-    if(!acc) acc=localProse(text);
-    b.innerHTML=md(acc);
-    chat.scrollTop=chat.scrollHeight;
-  }catch(e){
-    acc='⚠️ 出错了：'+(e&&e.message?e.message:e);
-    b.innerHTML=md(acc);
-    if(!input.value.trim()){ input.value=text; try{input.style.height='auto'}catch(_){} }
-  }
-  // 匹配最对症的文章：点开就能读全文
-  let rel=[];
-  try{
-    (window.__PICKS__||[]).forEach(function(x){ if(x&&x.a&&rel.indexOf(x.a)<0) rel.push(x.a); });
-    if(rel.length<2&&typeof bm25==='function'){
-      (bm25(text,6)||[]).forEach(function(h){ if(h.c&&h.c.a&&rel.indexOf(h.c.a)<0) rel.push(h.c.a); });
-    }
-  }catch(e){}
-  msgs.push({role:'assistant',content:acc, html:true, rel:(ASKMODE==='free'?[]:rel.slice(0,3))});
-  try{ persistChat(); }catch(e){};
-  try{ histPush(HIST_C,{t:Date.now(),q:String(text||'').slice(0,300),a:acc,html:1}); histCounts(); }catch(e){}
-  busy=false;send.disabled=false;window.__busyAt=0;
-  render();
-}
 
 
 // ---- 分数三阶段（按规划篇的划分）----
@@ -3014,7 +2859,9 @@ async function loadKB(){
   // 资料到了，把已打开的知识库面板重画一遍
   try{
     var sh=document.querySelector('#sheetKB');
-    if(sh && sh.classList.contains('on') && typeof kbChips==='function'){
+    // 正在读某一篇时不要重画列表，否则会被顶回目录（历史 bug）
+    var reading=document.querySelector('#kbRead.show');
+    if(sh && sh.classList.contains('on') && !reading && typeof kbChips==='function'){
       kbChips(); if(typeof kbRender==='function') kbRender();
     }
   }catch(e){}
@@ -3027,26 +2874,23 @@ input.addEventListener('input',()=>{
   input.style.height='auto';input.style.height=Math.min(input.scrollHeight,132)+'px';
 });
 input.addEventListener('keydown',e=>{
-  if(e.key==='Enter'&&!e.shiftKey&&!/Mobi/.test(navigator.userAgent)){e.preventDefault();go()}
+  if(e.key==='Enter'&&!e.shiftKey&&!/Mobi/.test(navigator.userAgent)){e.preventDefault();askGo()}
 });
 send.onclick=askGo;
 
-// ===== 提问方式三档：关键词（原词）/ AI检索（原句）/ 自由问 =====
-var ASKMODE = (function(){ try{ return localStorage.getItem('xww_askmode')||'kw'; }catch(e){ return 'kw'; } })();
-var AM_HINT = {
-  kw:'输关键词，找原文里的原词',
-  locate:'说一句你想找的内容，挑原文里的原句',
-  free:'随便问，按材料回答'
-};
+// ===== 提问方式两档：关键词（找原词）/ AI检索（按意思找答案） =====
+var ASKMODE = (function(){
+  try{ var v=localStorage.getItem('xww_askmode'); return (v==='locate')?'locate':'kw'; }catch(e){ return 'kw'; }
+})();
+var AM_HINT = { kw:'输关键词，找原文里的原词', locate:'说一句你卡住的事，按意思找答案' };
 function askModePaint(){
   document.querySelectorAll('#askmodes .am').forEach(function(b){ b.classList.toggle('on', b.dataset.am===ASKMODE); });
   const h=document.getElementById('amhint');
   if(h) h.textContent = AM_HINT[ASKMODE]||'';
   const ta=document.getElementById('in');
   if(ta){
-    ta.placeholder = ASKMODE==='kw' ? '输关键词，多个用空格隔开'
-      : ASKMODE==='locate' ? '说说你卡在哪，我按你的意思在资料里找答案'
-      : (MODE==='uni' ? '在大学里卡住的事，直接说…' : '说说你现在卡在哪…');
+    ta.placeholder = ASKMODE==='kw' ? '输关键词，空格隔开'
+      : (MODE==='uni' ? '在大学里卡住的事，说说看' : '说说你现在卡在哪');
   }
 }
 document.querySelectorAll('#askmodes .am').forEach(function(b){
@@ -3477,6 +3321,36 @@ async function pickFromCards(q, cards){
   return {core:String(j.core||'').slice(0,60), why:String(j.why||'').slice(0,60), arts:arts};
 }
 
+/* 紧凑目录：每篇一行「序号《标题》标签」，高中 223 条约 7 千字，整份给模型扫一遍 */
+var _CATCACHE=null, _CATMODE=null;
+function compactCatalog(){
+  if(_CATCACHE && _CATMODE===MODE) return _CATCACHE;
+  const arts=kbAll();
+  const cd=(window.__KBCARD__||{})[MODE==='uni'?'uni':'hs']||{};
+  const lines=[];
+  for(let i=0;i<arts.length;i++){
+    const a=arts[i], c=cd[a.s]||{};
+    const tg=(c.tags||[]).slice(0,3).join('、');
+    lines.push('['+i+']《'+String(a.t||'').slice(0,24)+'》'+(tg?('｜'+tg):''));
+  }
+  _CATCACHE={lines:lines, arts:arts}; _CATMODE=MODE;
+  return _CATCACHE;
+}
+/* 第一段：让模型在全目录上做语义选择，返回几篇候选（这是命中率的关键） */
+async function shortlistByModel(q){
+  const cat=compactCatalog();
+  const p='你在帮一个学生找资料。先看他真正卡在哪，再从目录里选出 6 篇最可能回答他的（按可能性排序）。\n'+
+    '只输出 JSON：{"core":"他真正的问题（10-25字）","pick":[序号,序号,...]}\n'+
+    '宁可选得宽一点，同类的都选上，不要漏。\n\n'+
+    '他说：'+q+'\n\n目录（[序号]《标题》标签）：\n'+cat.lines.join('\n');
+  const t=await xhrOnce([{role:'user',content:p}],200,0.1);
+  let j=null;
+  try{ j=JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}')+1)); }catch(e){ return null; }
+  const picks=(Array.isArray(j.pick)?j.pick:[])
+    .map(function(i){ return cat.arts[+i]; }).filter(Boolean).slice(0,6);
+  return {core:String(j.core||'').slice(0,60), arts:picks};
+}
+
 /* 读其中几篇，内化后回答：理解 → 结论 → 机制 → 动作 → 自查 → 泛化 */
 async function answerFromArticles(q, picks, onDelta){
   const parts=picks.map(function(p,i){
@@ -3485,17 +3359,20 @@ async function answerFromArticles(q, picks, onDelta){
       (c.cat?('　分类：'+c.cat+(c.subc?('/'+c.subc):'')+((c.tags&&c.tags.length)?('　标签：'+c.tags.join('、')):'')):'')+'\n'+
       ((c.k&&c.k.length)?('核心要点：'+c.k.join('；')+'\n'):'')+
       ((c.sym&&c.sym.length)?('学生原话：'+c.sym.join('；')+'\n'):'');
-    return meta+'正文：'+String(a.x||'').slice(0,2600);
+    return meta+'正文：'+String(a.x||'').slice(0,1100);
   }).join('\n\n');
-  const sys=sysBase()+'\n\n【这一次的流程：你已经把下面几篇读完了，现在直接回答他】\n'+
-    '- 不要提“资料/原文/这几篇/文章里说”，就像你自己想过之后的判断。\n'+
-    '- 先一句话说他真正卡的是什么（他的原话常常没说到点上）。\n'+
-    '- 然后给结论（一句话怎么做），再讲为什么（机制，不讲大道理）。\n'+
-    '- 再给 2-4 个今天就能做的动作，每个带数量或时长。\n'+
-    '- 给一句自查标准：做到什么程度算这件事解决了。\n'+
-    '- 最后用一句话泛化：同样卡在这里的人，换一门科、换一个阶段该怎么套。\n'+
-    '- 几篇里说法冲突时，以更具体、带数字的那一篇为准；几篇都没讲到的地方不要编。\n'+
-    '- 如果你读完发现这几篇其实都不对症，第一句就直说，然后只给最接近的那部分建议。\n\n'+
+  const sys=sysBase()+'\n\n【这一次你已经把下面几篇读完了，现在直接回答他】\n'+
+    '- 不提“资料/原文/这几篇/文章里说”，像你自己想过之后的判断。\n'+
+    '- 第一句说他真正卡的是什么（他的原话常常没说到点上），一句话点破。\n'+
+    '- 第二段给结论：一句话该怎么做，要具体，不要“要重视”“多总结”这类空话。\n'+
+    '- 第三段讲为什么（机制），用他自己的科目、年级、时间来说，不讲大道理。\n'+
+    '- 第四段给 3 条今天/这周就能做的动作：每条写清 做什么＋做多久＋做几遍＋用什么，'+
+    '并在括号里补一句“做不动就……”的降低门槛做法。\n'+
+    '- 第五段给 3 条可以打勾的自查：做到什么算这一步过了。\n'+
+    '- 最后一句泛化：换一门科、换一个阶段怎么套。\n'+
+    '- 几篇说法冲突时以更具体、带数字的为准；都没讲到的地方不要编。\n'+
+    '- 读完发现都不对症，第一句就直说，然后只给最接近的那部分建议。\n'+
+    '- 总共 420-600 字，不要感叹号。\n\n'+
     '资料：\n'+parts;
   await streamChat(cfg(),[{role:'system',content:sys},{role:'user',content:'我的情况：'+q}],
     function(d){ onDelta(d); });
@@ -3567,22 +3444,33 @@ async function renderLocate(q){
   try{ cards=tagFirst(q); }catch(e){ cards=[]; }
   const cardOf=function(slug){ return (window.__KBCARD__||{})[MODE==='uni'?'uni':'hs'][slug]||{}; };
 
-  /* ② 有 Key：标签锁定几篇 → 模型把几篇一起读完 → 内化后回答 */
+  /* ② 有 Key：模型在全目录上挑 6 篇 → 把这几篇读完 → 内化后回答 */
   if(hasKey){
-    const picks=cards.slice(0,3).map(function(x){
-      const a=kbAll().filter(function(z){ return z.s===x.s; })[0];
-      return a?{a:a, card:x.c}:null;
-    }).filter(Boolean);
+    let picked=null, pickErr=null;
+    try{ picked=await shortlistByModel(q); }catch(e){ pickErr=e; }
+    let picks=(picked&&picked.arts)||[];
+    if(!picks.length){                    // 模型没选出来：用离线标签结果兜底
+      picks=cards.slice(0,3).map(function(x){
+        const a=kbAll().filter(function(z){ return z.s===x.s; })[0];
+        return a?{a:a, card:x.c}:null;
+      }).filter(Boolean);
+    }else{
+      picks=picks.map(function(a){
+        const cd=(window.__KBCARD__||{})[MODE==='uni'?'uni':'hs']||{};
+        return {a:a, card:cd[a.s]||{}};
+      });
+    }
     if(!picks.length){
-      b.innerHTML='<div class="resempty">资料里没有能对上这个问题的篇目。<br>'+
-        '切「自由问」，我按自己的经验跟你聊；或者换个说法我再找一次。</div>';
+      b.innerHTML=pickErr
+        ? ('<div class="resempty">这次没连上模型（'+esc2(String((pickErr&&pickErr.message)||'').slice(0,60))+'）。<br>检查 Key 或网络，再发一次。</div>')
+        : ('<div class="resempty">资料里没有能对上这个问题的篇目。<br>换个说法，或者把整句话说得具体些。</div>');
       return;
     }
-    const tagsTxt=(cards[0].c.tags||[]).slice(0,2).join('、');
-    b.innerHTML='<span class="finding">'+(tagsTxt?('按「'+esc2(tagsTxt)+'」找到 '+picks.length+' 篇，正在读…'):('找到 '+picks.length+' 篇，正在读…'))+'</span>';
+    const core=(picked&&picked.core)||'';
+    b.innerHTML='<span class="finding">'+(core?esc2(core)+'　':'')+'正在读 '+picks.length+' 篇…</span>';
     let acc='';
     try{
-      await answerFromArticles(q, picks, function(d){
+      await answerFromArticles(q, picks.slice(0,6), function(d){
         acc+=d; b.innerHTML=md(acc); chat.scrollTop=chat.scrollHeight;
       });
     }catch(e){
@@ -3593,6 +3481,7 @@ async function renderLocate(q){
     if(!acc.trim()){ b.innerHTML='<div class="resempty">模型没给出内容，再点一次试试。</div>'; return; }
     b.innerHTML=md(acc)+srcBlock(picks.slice(0,2).map(function(x){ return {a:x.a, para:''}; }));
     bindSrc(b); chat.scrollTop=chat.scrollHeight;
+    noteTurn(q, b.innerHTML, true);
     return;
   }
 
@@ -3604,6 +3493,7 @@ async function renderLocate(q){
     try{ art=faq.src?kbByTitle(faq.src):null; }catch(e){}
     b.innerHTML=md(faq.a)+srcBlock(art?[{a:art,para:''}]:[]);
     bindSrc(b); chat.scrollTop=chat.scrollHeight;
+    noteTurn(q, b.innerHTML, true);
     return;
   }
 
@@ -3622,12 +3512,14 @@ async function renderLocate(q){
     b.innerHTML='<div class="reshead">没接模型：这一篇最接近你问的</div>'+h+
       srcBlock(a0?[{a:a0,para:''}]:[]);
     bindSrc(b); chat.scrollTop=chat.scrollHeight;
+    noteTurn(q, b.innerHTML, true);
     return;
   }
 
-  b.innerHTML='<div class="resempty">没找到能回答「'+esc2(q)+'」的内容。<br>换个说法，或者切「自由问」直接问。<br>'+
+  b.innerHTML='<div class="resempty">没找到能回答「'+esc2(q)+'」的内容。<br>换个说法，把卡住的那件事说得更具体一点。<br>'+
     '<span style="color:#6c727c;font-size:11.5px">共 '+pool.length+' 篇'+(MODE==='uni'?'大学':'高中')+'资料</span></div>';
   chat.scrollTop=chat.scrollHeight;
+  noteTurn(q, b.innerHTML, true);
 }
 
 function renderSearch(query){
@@ -3637,9 +3529,11 @@ function renderSearch(query){
   if(chat.querySelector('.empty')) chat.innerHTML='';
   const w=el('div','msg ai');
   if(!res.length){
-    w.appendChild(el('div','bub','<div class="resempty">没找到「'+esc2(query)+'」。<br>换个词试试，或者切「自由问」直接问。<br>'+
+    w.appendChild(el('div','bub','<div class="resempty">没找到「'+esc2(query)+'」。<br>换个词试试，或者切「AI检索」把整句说出来。<br>'+
       '<span style="color:#6c727c;font-size:11.5px">当前共 '+pool.length+' 篇'+(MODE==='uni'?'大学':'高中')+'资料</span></div>'));
-    chat.appendChild(w); chat.scrollTop=chat.scrollHeight; return;
+    chat.appendChild(w); chat.scrollTop=chat.scrollHeight;
+    noteTurn(query, '关键词 · 没找到：'+query, false);
+    return;
   }
   let h='<div class="reswrap"><div class="reshead">关键词 · 命中 <b>'+res.length+'</b> 篇　共 '+pool.length+' 篇资料</div>';
   res.forEach(function(r){
@@ -3660,6 +3554,7 @@ function renderSearch(query){
     };
   });
   chat.scrollTop=chat.scrollHeight;
+  noteTurn(query, h, true);
 }
 
 var LASTSEND={q:'',t:0};
@@ -3670,7 +3565,6 @@ function askGo(){
   const now=Date.now();
   if(q===LASTSEND.q && now-LASTSEND.t<1500) return;
   LASTSEND.q=q; LASTSEND.t=now;
-  if(ASKMODE==='free'){ go(); return; }
   if(ASKMODE==='locate'){ input.value=''; input.style.height='auto'; renderLocate(q); return; }
   input.value=''; input.style.height='auto';
   if(chat.querySelector('.empty')) chat.innerHTML='';
@@ -4208,8 +4102,11 @@ function kbHitGo(i){
   KB_HITS.forEach(function(el,j){ el.classList.toggle('hlcur', j===i); });
   const t=KB_HITS[i];
   if(t){
-    const card=$('#sheetKB .card');
-    if(card){ card.scrollTop += t.getBoundingClientRect().top - card.getBoundingClientRect().top - 120; }
+    const pane=document.getElementById('kbRead');
+    if(pane){
+      const base=(t.offsetParent && t.offsetParent.id==='kbRead') ? t.offsetTop : t.offsetTop;
+      pane.scrollTop = Math.max(0, base-64);   // 留出常驻查找条的高度
+    }
   }
   const txt=$('#kbFindTxt'); if(txt) txt.textContent=(i+1)+'/'+KB_HITS.length;
 }
@@ -5231,6 +5128,7 @@ function kbOpen(a){
   if(body){ body.textContent=kbFormat(a.x); body.style.display='none'; }
   set('#kbToggle','展开全文');
   kbPane('kbRead');
+  try{ var rd=document.getElementById('kbRead'); if(rd) rd.scrollTop=0; }catch(e){}
 }
 $('#btnSubjAll').onclick=function(){ openSubj('s0'); };
 $('#closeBand').onclick=function(){sheetClose('sheetBand');};
@@ -5291,12 +5189,15 @@ $('#kbToggle').onclick=()=>{
   b.style.display = on?'':'none';
   $('#kbToggle').textContent = on?'收起全文':'展开全文';
   if(on && KB_HL){ try{ kbRenderHL(); }catch(e){} }
-  if(!on){ const bar=$('#kbFind'); if(bar) bar.style.display='none'; }
 };
 try{
   $('#kbFindPrev').onclick=function(){ kbHitGo(KB_HITI-1); };
   $('#kbFindNext').onclick=function(){ kbHitGo(KB_HITI+1); };
-  $('#kbFindClose').onclick=function(){ const bar=$('#kbFind'); if(bar) bar.style.display='none'; };
+  $('#kbFindClose').onclick=function(){
+    KB_HL=null;
+    try{ const body=$('#kbBody'); if(body) body.textContent=kbFormat((KB_CUR||{}).x||''); }catch(e){}
+    const bar=$('#kbFind'); if(bar) bar.style.display='none';
+  };
 }catch(e){}
 $('#kbBack').onclick=()=>{
   // 兜底：列表没渲染出来时给出提示，而不是一片黑
