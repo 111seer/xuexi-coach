@@ -251,6 +251,19 @@ input:focus,select:focus{border-color:var(--accent)}
 .faqitem:last-child{border:0}
 .faqitem .q{font-size:14px;line-height:1.5}
 .faqitem .t{font-size:11px;color:var(--dim);margin-top:4px}
+.faqgrp{margin:0 0 12px}
+.faqgh{display:flex;align-items:baseline;gap:8px;width:100%;background:none;border:0;
+ padding:13px 2px 9px;color:var(--fg);font:inherit;text-align:left;cursor:pointer;
+ border-bottom:1px solid var(--line)}
+.faqgh .n{color:var(--accent);font-size:11px;letter-spacing:.12em}
+.faqgh .tt{font-size:14px;font-weight:600}
+.faqgh .ar{margin-left:auto;color:var(--dim);font-size:11px;transition:transform .18s}
+.faqgh.on .ar{transform:rotate(180deg)}
+.faqgb{padding:2px 0 0 10px;border-left:2px solid rgba(201,175,131,.22);margin-left:3px}
+.faqgb .faqitem{border-bottom:1px solid var(--line)}
+.faqmore{margin:16px 2px 4px;padding:13px 2px 2px;border-top:1px solid var(--line);
+ color:var(--dim);font-size:12.5px;cursor:pointer}
+.faqmore:active{color:var(--fg)}
 .scgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 8px}
 .scgrid .sc{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--dim)}
 .scgrid .sc input{background:var(--panel2);border:1px solid rgba(255,255,255,.08);border-radius:9px;
@@ -2010,7 +2023,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.10.2';
+const APP_VER='1.10.4';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -5345,14 +5358,85 @@ function faqPick(n){
   return pool.slice(0,Math.min(n,pool.length));
 }
 
+var FAQ_GROUPED=false;
+var FAQ_CN=['一','二','三','四','五','六','七','八','九','十'];
+
+/* 按处境分组渲染（数据在 faqgroup.js 的 __FAQG__）：9 组，每组可折叠 */
+function faqGroupRender(){
+  var groups=window.__FAQG__;
+  if(!groups || !groups.length || MODE==='uni'){ FAQ_GROUPED=false; return false; }
+  var norm=function(x){ return String(x||'').replace(/\s+/g,''); };
+  var byQ={};
+  FAQ_POOL.forEach(function(f){ byQ[norm(f.q)]=f; });
+  var flat=[], used={}, html='', total=0, restN=0;
+  var body='';
+  groups.forEach(function(g,gi){
+    var items=[];
+    (g.qs||[]).forEach(function(q){
+      var k=norm(q), f=byQ[k];
+      if(!f){
+        var pre=k.slice(0,12);
+        f=FAQ_POOL.filter(function(x){ return norm(x.q).slice(0,12)===pre; })[0];
+      }
+      if(!f || used[norm(f.q)]) return;
+      used[norm(f.q)]=1; flat.push(f); total++;
+      items.push('<button class="mmkid mmklink" data-i="'+(flat.length-1)+'">'+
+        '<span>'+esc(f.q)+'</span><b>→</b></button>');
+    });
+    if(!items.length) return;
+    body+='<div class="mmb" data-mb="'+gi+'">'+
+        '<button class="mmh" data-mmb="'+gi+'">'+
+          '<span class="mmnum">'+(FAQ_CN[gi]||(gi+1))+'</span>'+
+          '<span class="mmt">'+esc(g.t)+'</span>'+
+          '<span class="mmc">'+items.length+'</span>'+
+          '<span class="mmchev">▾</span>'+
+        '</button>'+
+        '<div class="mmbody"><div class="mmkids">'+items.join('')+'</div></div>'+
+      '</div>';
+  });
+  // 自动整理的条目：不塞进导图，给一个入口切到随机看
+  FAQ_POOL.forEach(function(f){ if(!used[norm(f.q)]){ used[norm(f.q)]=1; restN++; } });
+  html='<div class="mmroot"><i></i><span>你现在卡在哪</span>'+
+       '<span class="mmc" style="margin-left:auto">'+total+' 问 · '+groups.length+' 组</span></div>'+body;
+  if(restN){
+    html+='<div class="faqmore" id="faqMoreBtn">还有 '+restN+' 条从文章整理的疑问，随机看 →</div>';
+  }
+  if(!body){ FAQ_GROUPED=false; return false; }
+  faqShown=flat; faqLast=flat; FAQ_GROUPED=true;
+  $('#faqTitle').textContent='常见疑问';
+  $('#faqList').innerHTML=html;
+  $('#faqList').style.display='';
+  $('#faqDetail').style.display='none';
+  try{ var b=$('#faqRefresh'); if(b){ b.style.display=''; b.textContent='全部展开'; } }catch(e){}
+  try{ FAQ_RENDERED_MODE=MODE; }catch(e){}
+  return true;
+}
+
+function faqToggleAll(){
+  var list=$('#faqList'); if(!list) return;
+  var branches=list.querySelectorAll('.mmb');
+  if(!branches.length) return;
+  var anyClosed=false;
+  for(var i=0;i<branches.length;i++){ if(!branches[i].classList.contains('on')){ anyClosed=true; break; } }
+  for(var j=0;j<branches.length;j++){
+    if(anyClosed) branches[j].classList.add('on'); else branches[j].classList.remove('on');
+  }
+  var b=$('#faqRefresh'); if(b) b.textContent=anyClosed?'全部收起':'全部展开';
+}
+
+var FAQ_ALLMODE=false;
+
 function faqListRender(){
   if(!FAQ_POOL.length) FAQ_POOL=faqLoad();
+  if(!FAQ_ALLMODE && faqGroupRender()) return;
   faqShown=faqPick(14);
   faqLast=faqShown;
   $('#faqTitle').textContent='常见疑问';
-  $('#faqList').innerHTML=faqShown.map(function(f,i){
+  var head=FAQ_ALLMODE?'<div class="faqmore" id="faqBackGrp">← 按处境看（9 组）</div>':'';
+  $('#faqList').innerHTML=head+(faqShown.map(function(f,i){
     return '<div class="faqitem" data-i="'+i+'"><div class="q">'+esc(f.q)+'</div></div>';
-  }).join('') || '<p class="note">没有可展示的条目</p>';
+  }).join('') || '<p class="note">没有可展示的条目</p>');
+  try{ var rb=$('#faqRefresh'); if(rb) rb.textContent=FAQ_ALLMODE?'换一批':(FAQ_GROUPED?'全部展开':'换一批'); }catch(e){}
   $('#faqList').style.display='';
   $('#faqDetail').style.display='none';
   try{ $('#faqRefresh').style.display=''; }catch(e){}
@@ -5372,16 +5456,22 @@ $('#btnFaq').onclick=()=>{
   $('#sheetFaq .card').scrollTop=0;
 };
 $('#closeFaq').onclick=function(){sheetClose('sheetFaq');};
-$('#faqRefresh').onclick=faqListRender;
+$('#faqRefresh').onclick=function(){ if(FAQ_GROUPED){ faqToggleAll(); return; } faqListRender(); };
 $('#faqBack').onclick=()=>{$('#faqTitle').textContent='常见疑问';
+  try{ $('#faqRefresh').style.display=''; }catch(e){}
   $('#faqDetail').style.display='none';
   $('#faqList').style.display='';
   try{ $('#faqRefresh').style.display=''; }catch(e){}
   $('#sheetFaq .card').scrollTop=0};
 $('#faqList').addEventListener('click',e=>{
-  const d=e.target.closest('.faqitem'); if(!d)return;
+  if(e.target.closest('#faqMoreBtn')){ FAQ_ALLMODE=true; faqListRender(); return; }
+  if(e.target.closest('#faqBackGrp')){ FAQ_ALLMODE=false; faqListRender(); return; }
+  const gh=e.target.closest('.mmh');
+  if(gh){ const b=gh.parentNode; if(b) b.classList.toggle('on'); return; }
+  const d=e.target.closest('.faqitem,.mmklink'); if(!d)return;
   const f=faqShown[+d.dataset.i]; if(!f)return;
   $('#faqTitle').textContent='详细说明';
+  try{ $('#faqRefresh').style.display='none'; }catch(e){}
   $('#faqDq').textContent=f.q;
   try{
     const sv=f.fix||((MODE==='uni'?(window.__SOLVEU__||{}):(window.__SOLVE__||{}))[f.src||'']);
@@ -5523,7 +5613,7 @@ document.querySelectorAll('.sheet').forEach(function(sh){
   // 第一批：高中正文 + 解题 + 分段（约 1.1MB 压缩后）
   var MUST=['kbtext.js','kbsolve.js','subj.js','band.js'];
   // 第二批（首屏后空闲再拉）：疑问数据、卡片、规划等
-  var SOON=['faqdata.js','faqmore.js','faqauto.js','faqfix.js','cards.js','findsrc.js',
+  var SOON=['faqdata.js','faqgroup.js','faqmore.js','faqauto.js','faqfix.js','cards.js','findsrc.js',
             'kb_checklist.js','plan_detail.js','misdata.js','kbsec.js','plantext.js','planmap.js','kbcard.js'];
   // 第三批（用到才拉）：大学一套、疑问的详细解答
   var LATER={
