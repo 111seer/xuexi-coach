@@ -703,9 +703,12 @@ input,textarea{font-size:16px!important}
   #askmodes .am{font-size:14.5px}
 
   .sheet{padding:20px;align-items:center}
+  /* 普通弹层：卡片自己滚，平板上内容再长也能滑到底（原来这里 overflow:hidden，导致设置页滑不动） */
   .sheet .card{max-width:min(980px,94vw);height:min(88vh,940px);max-height:min(88vh,940px);
-    border-radius:22px;border:1px solid var(--line2);overflow:hidden}
-  .sheet .kbcard{height:100%;max-height:100%}
+    border-radius:22px;border:1px solid var(--line2);overflow-y:auto;
+    -webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  /* 知识库这类左右两栏的卡片：外层不滚，滚动交给里面的两栏 */
+  .sheet .kbcard{height:100%;max-height:100%;overflow:hidden}
 
   /* 知识库：左目录 / 右正文，两栏都可滚 */
   .kbbody{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);
@@ -2023,7 +2026,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.10.8';
+const APP_VER='1.10.9';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
