@@ -2023,7 +2023,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.10.7';
+const APP_VER='1.10.8';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -5396,13 +5396,9 @@ function faqGroupRender(){
         '<div class="mmbody"><div class="mmkids">'+items.join('')+'</div></div>'+
       '</div>';
   });
-  // 自动整理的条目：不塞进导图，给一个入口切到随机看
-  FAQ_POOL.forEach(function(f){ if(!used[norm(f.q)]){ used[norm(f.q)]=1; restN++; } });
   html='<div class="mmroot"><i></i><span>你现在卡在哪</span>'+
-       '<span class="mmc" style="margin-left:auto">'+total+' 问 · '+groups.length+' 组</span></div>'+body;
-  if(restN){
-    html+='<div class="faqmore" id="faqMoreBtn">还有 '+restN+' 条从文章整理的疑问，随机看 →</div>';
-  }
+       '<span class="mmc" style="margin-left:auto">'+total+' 问 · '+groups.length+' 组</span></div>'+body+
+       '<div class="faqmore" id="faqMoreBtn">换一批 · 随便看看 →</div>';
   if(!body){ FAQ_GROUPED=false; return false; }
   faqShown=flat; faqLast=flat; FAQ_GROUPED=true;
   $('#faqTitle').textContent='常见疑问';
@@ -5426,19 +5422,54 @@ function faqToggleAll(){
   var b=$('#faqRefresh'); if(b) b.textContent=anyClosed?'全部收起':'全部展开';
 }
 
-var FAQ_ALLMODE=false;
+var FAQ_ALLMODE=false, FAQ_DECK=[], FAQ_DECK_I=0;
+
+/* 和导图同一批问题（问句也一致）：「换一批」在这 67 条里翻页 */
+function faqCuratedPool(){
+  var groups=window.__FAQG__;
+  if(!groups || !groups.length) return null;
+  var norm=function(x){ return String(x||'').replace(/\s+/g,''); };
+  var byQ={};
+  FAQ_POOL.forEach(function(f){ byQ[norm(f.q)]=f; });
+  var out=[], seen={};
+  groups.forEach(function(g){
+    (g.q||g.qs||[]).forEach(function(it){
+      var raw=(typeof it==='string')?it:(it.k||'');
+      var disp=(typeof it==='string')?it:(it.t||it.k||'');
+      var f=byQ[norm(raw)];
+      if(!f) return;
+      var key=norm(f.q); if(seen[key]) return; seen[key]=1;
+      f._t=disp; out.push(f);
+    });
+  });
+  return out.length?out:null;
+}
 
 function faqListRender(){
   if(!FAQ_POOL.length) FAQ_POOL=faqLoad();
   if(!FAQ_ALLMODE && faqGroupRender()) return;
-  faqShown=faqPick(14);
+  FAQ_GROUPED=false;                    // 随机看没有分组，别让「换一批」走错分支
+  var pool=(MODE!=='uni')?faqCuratedPool():null;
+  if(pool){
+    if(!FAQ_DECK.length || FAQ_DECK_I>=FAQ_DECK.length){
+      FAQ_DECK=pool.slice().sort(function(){ return Math.random()-0.5; });
+      FAQ_DECK_I=0;
+    }
+    faqShown=FAQ_DECK.slice(FAQ_DECK_I, FAQ_DECK_I+14);
+    FAQ_DECK_I+=14;
+    if(!faqShown.length) faqShown=pool.slice(0,14);
+  }else{
+    faqShown=faqPick(14);
+  }
   faqLast=faqShown;
   $('#faqTitle').textContent='常见疑问';
-  var head=FAQ_ALLMODE?'<div class="faqmore" id="faqBackGrp">← 按处境看（9 组）</div>':'';
+  var head=FAQ_ALLMODE?'<div class="faqmore" id="faqBackGrp">← 按大分类看（'+
+        ((window.__FAQG__&&window.__FAQG__.length)||13)+' 组）</div>':'';
   $('#faqList').innerHTML=head+(faqShown.map(function(f,i){
-    return '<div class="faqitem" data-i="'+i+'"><div class="q">'+esc(f.q)+'</div></div>';
+    var t=f._t||f.q;
+    return '<div class="faqitem" data-i="'+i+'" data-t="'+esc(t)+'"><div class="q">'+esc(t)+'</div></div>';
   }).join('') || '<p class="note">没有可展示的条目</p>');
-  try{ var rb=$('#faqRefresh'); if(rb) rb.textContent=FAQ_ALLMODE?'换一批':(FAQ_GROUPED?'全部展开':'换一批'); }catch(e){}
+  try{ var rb=$('#faqRefresh'); if(rb) rb.textContent='换一批'; }catch(e){}
   $('#faqList').style.display='';
   $('#faqDetail').style.display='none';
   try{ $('#faqRefresh').style.display=''; }catch(e){}
@@ -5474,7 +5505,7 @@ $('#faqList').addEventListener('click',e=>{
   const f=faqShown[+d.dataset.i]; if(!f)return;
   $('#faqTitle').textContent='详细说明';
   try{ $('#faqRefresh').style.display='none'; }catch(e){}
-  $('#faqDq').textContent=d.dataset.t||f.q;
+  $('#faqDq').textContent=d.dataset.t||f._t||f.q;
   try{
     const sv=f.fix||((MODE==='uni'?(window.__SOLVEU__||{}):(window.__SOLVE__||{}))[f.src||'']);
     const box2=$('#faqSolve');
