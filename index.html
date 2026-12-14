@@ -2023,7 +2023,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.10.4';
+const APP_VER='1.10.5';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -5359,7 +5359,7 @@ function faqPick(n){
 }
 
 var FAQ_GROUPED=false;
-var FAQ_CN=['一','二','三','四','五','六','七','八','九','十'];
+var FAQ_CN=['一','二','三','四','五','六','七','八','九','十','十一','十二','十三'];
 
 /* 按处境分组渲染（数据在 faqgroup.js 的 __FAQG__）：9 组，每组可折叠 */
 function faqGroupRender(){
@@ -5372,16 +5372,18 @@ function faqGroupRender(){
   var body='';
   groups.forEach(function(g,gi){
     var items=[];
-    (g.qs||[]).forEach(function(q){
-      var k=norm(q), f=byQ[k];
+    (g.q||g.qs||[]).forEach(function(it){
+      var raw=(typeof it==='string')?it:(it.k||'');
+      var disp=(typeof it==='string')?it:(it.t||it.k||'');
+      var k=norm(raw), f=byQ[k];
       if(!f){
         var pre=k.slice(0,12);
         f=FAQ_POOL.filter(function(x){ return norm(x.q).slice(0,12)===pre; })[0];
       }
       if(!f || used[norm(f.q)]) return;
       used[norm(f.q)]=1; flat.push(f); total++;
-      items.push('<button class="mmkid mmklink" data-i="'+(flat.length-1)+'">'+
-        '<span>'+esc(f.q)+'</span><b>→</b></button>');
+      items.push('<button class="mmkid mmklink" data-i="'+(flat.length-1)+'" data-t="'+esc(disp)+'">'+
+        '<span>'+esc(disp)+'</span><b>→</b></button>');
     });
     if(!items.length) return;
     body+='<div class="mmb" data-mb="'+gi+'">'+
@@ -5472,7 +5474,7 @@ $('#faqList').addEventListener('click',e=>{
   const f=faqShown[+d.dataset.i]; if(!f)return;
   $('#faqTitle').textContent='详细说明';
   try{ $('#faqRefresh').style.display='none'; }catch(e){}
-  $('#faqDq').textContent=f.q;
+  $('#faqDq').textContent=d.dataset.t||f.q;
   try{
     const sv=f.fix||((MODE==='uni'?(window.__SOLVEU__||{}):(window.__SOLVE__||{}))[f.src||'']);
     const box2=$('#faqSolve');
