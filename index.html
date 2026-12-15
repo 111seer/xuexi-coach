@@ -115,7 +115,7 @@ body.uni .aicard .go{color:#8bb0dc}
   border-radius:999px!important;border:1px solid rgba(201,175,131,.45)!important;color:#d8c39a!important}
 body.uni .modebtn{border-color:rgba(139,176,220,.5)!important;color:#b9d0e8!important}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-overflow-scrolling:auto;background:var(--bg);color:var(--fg);
   font:15px/1.75 -apple-system,"PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;
   letter-spacing:.012em;
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
@@ -220,7 +220,9 @@ textarea#in:focus{border-color:var(--accent)}
 .card{position:relative;background:var(--panel);width:100%;max-width:600px;
   border-radius:var(--r3) var(--r3) 0 0;border-top:1px solid var(--line);
   padding:20px 18px calc(20px + env(safe-area-inset-bottom));
-  max-height:calc(var(--appvh, 100dvh) * .88);overflow-y:auto}
+  max-height:calc(var(--appvh, 100dvh) * .88);overflow-y:auto;
+  /* iOS：滚动锁在自己这里，避免松手后惯性/回弹把内容再带跑一截 */
+  overscroll-behavior:contain;overscroll-behavior-y:contain;touch-action:pan-y}
 .card h3{margin:0 0 14px;font-size:15px}
 label{display:block;font-size:12px;color:var(--dim);margin:11px 0 5px}
 input[type=text],input[type=password],select{width:100%;background:var(--panel2);
@@ -1669,10 +1671,17 @@ function bindPlan(){
 /* 真实可视高度：Android WebView / 平板浏览器上 100vh 常被地址栏撑大，
    统一用 --appvh 来定卡片高度，避免「卡片比屏幕高、内容被截住划不动」 */
 (function(){
+  var _lastH=0;
   function fit(){
     try{
       var h=(window.visualViewport&&window.visualViewport.height)||window.innerHeight||0;
-      if(h>200) document.documentElement.style.setProperty('--appvh', Math.round(h)+'px');
+      if(h<200) return;
+      // iOS 上滚一下地址栏会收起/展开，visualViewport 高度只差五六十像素。
+      // 这点变化如果也改卡片的 max-height，正滑着的列表会突然被重新排版、跳一截。
+      // 所以小幅变动直接忽略，只有转屏这类大变化才更新。
+      if(_lastH && Math.abs(h-_lastH)<100) return;
+      _lastH=h;
+      document.documentElement.style.setProperty('--appvh', Math.round(h)+'px');
     }catch(e){}
   }
   window.addEventListener('resize', fit);
@@ -2028,7 +2037,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.10.15';
+const APP_VER='1.10.16';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -5772,6 +5781,7 @@ function faqDetailOpen(f, t){
 }
 
 $('#faqList').addEventListener('click',e=>{
+  if(scrolledJustNow(e.target, 350)) return;      // 刚滑完手，这次点击多半是误触
   if(e.target.closest('#faqMoreBtn')){ FAQ_ALLMODE=true; faqListRender(); return; }
   if(e.target.closest('#faqBackGrp')){ FAQ_ALLMODE=false; faqListRender(); return; }
   const gh=e.target.closest('.mmh');
@@ -5829,6 +5839,20 @@ try{ fillCfg(); }catch(e){}
 try{ histCounts(); }catch(e){}
 try{ loadKB(); }catch(e){}
 try{ checkVersion(); }catch(e){}
+}
+
+/* 记录每张弹层卡片最近一次滚动时间：iOS 上滑动收手时容易补发一次 click，
+   会把分组误展开/误进详情，看起来就像“松手自己跳走” */
+try{
+  document.querySelectorAll('.sheet .card').forEach(function(c){
+    c.addEventListener('scroll', function(){ c._st=Date.now(); }, {passive:true});
+  });
+}catch(e){}
+function scrolledJustNow(el, ms){
+  try{
+    var c=el&&el.closest?el.closest('.card'):null;
+    return !!(c && c._st && (Date.now()-c._st) < (ms||350));
+  }catch(e){ return false; }
 }
 
 // 每个弹层加右上角 ✕，点暗色空白处也能关
