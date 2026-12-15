@@ -1596,6 +1596,7 @@ function doSetMode(m){
   toast(MODE==='uni'?'已切到大学版：知识库、导图、疑问都换成大学内容':'已切回高中版');
 }
 function bindPlan(){
+  if(bindPlan._b) return; bindPlan._b=true;   // 只绑一次（boot 与 render 都会调）
   const openPlan=function(){
     renderPlan(); sheetOpen('sheetPlan');
     const c=$('#sheetPlan .card'); if(c) c.scrollTop=0;
@@ -2026,7 +2027,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.10.12';
+const APP_VER='1.10.14';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -5626,6 +5627,8 @@ $('#faqBack').onclick=()=>{$('#faqTitle').textContent='常见疑问';
 /* 打开一条疑问的详细说明（列表、关键词检索、AI 检索共用） */
 function faqDetailOpen(f, t){
   if(!f) return;
+  // 从检索结果点进来时，疑问面板可能根本没开过——先把面板打开
+  try{ if(!$('#sheetFaq').classList.contains('on')) sheetOpen('sheetFaq'); }catch(e){}
   $('#faqTitle').textContent='详细说明';
   try{ $('#faqRefresh').style.display='none'; }catch(e){}
   $('#faqDq').textContent=t||f._t||f.q;
@@ -5723,6 +5726,7 @@ $('#saveCfg').onclick=()=>{
 };
 function boot(){
 try{ convRestore(); }catch(e){}
+try{ bindPlan(); }catch(e){}   // 有历史对话时 render 不走空态分支，这里先绑上
 render();
 setTimeout(function(){
   try{
