@@ -2026,7 +2026,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.10.9';
+const APP_VER='1.10.10';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -2753,6 +2753,25 @@ function matchFAQ(q){
     return {q:best.q, src:best.src||'', a:ans, score:bestS, cov:cov};
   }catch(e){ return null; }
 }
+/* 疑问检索：给关键词检索和 AI 检索共用，按问句＋答案打分 */
+function faqHits(query, n){
+  try{
+    const kws=keywords(query,6);
+    if(!kws.length) return [];
+    const all=faqAll();
+    if(!all||!all.length) return [];
+    const arr=[];
+    all.forEach(function(f){
+      if(!f||!f.q) return;
+      const a=String(f.a||'').slice(0,1400);
+      const s=scoreKW(String(f.q),kws)*1.5 + scoreKW(a,kws)*0.5;
+      if(s>0) arr.push({f:f,s:s});
+    });
+    arr.sort(function(x,y){ return y.s-x.s; });
+    return arr.slice(0,n||3).map(function(x){ return x.f; });
+  }catch(e){ return []; }
+}
+
 /* 从一段原文里挑最核心的一句（动作/数字/判断标准），标黄 */
 const CORE_KW=['第一步','先','必须','不要','别','每天','每周','一直','分钟','小时','道题','标准','判断','原则','删掉','停','换成','固定','只做','做完','自查','%','分','遍','遍','周','天'];
 function coreSentence(t, kws){
@@ -3545,10 +3564,17 @@ async function renderLocate(q){
       return;
     }
     const core=(picked&&picked.core)||'';
-    b.innerHTML='<span class="finding">'+(core?esc2(core)+'　':'')+'正在读 '+picks.length+' 篇…</span>';
+    // 疑问库里命中的也一起交给模型当资料
+    let fq=[];
+    try{ fq=faqHits(q,2); }catch(e){ fq=[]; }
+    const ctxPicks=picks.slice(0,6).concat(fq.map(function(f){
+      return {a:{t:'疑问：'+f.q, x:String(f.a||'').slice(0,1600), s:''},
+              card:{cat:'疑问'}};
+    }));
+    b.innerHTML='<span class="finding">'+(core?esc2(core)+'　':'')+'正在读 '+ctxPicks.length+' 篇…</span>';
     let acc='';
     try{
-      await answerFromArticles(q, picks.slice(0,6), function(d){
+      await answerFromArticles(q, ctxPicks, function(d){
         acc+=d; b.innerHTML=md(acc); chat.scrollTop=chat.scrollHeight;
       });
     }catch(e){
@@ -3557,8 +3583,20 @@ async function renderLocate(q){
       return;
     }
     if(!acc.trim()){ b.innerHTML='<div class="resempty">模型没给出内容，再点一次试试。</div>'; return; }
-    b.innerHTML=md(acc)+srcBlock(picks.slice(0,2).map(function(x){ return {a:x.a, para:''}; }));
-    bindSrc(b); chat.scrollTop=chat.scrollHeight;
+    let tail='';
+    if(fq.length){
+      tail='<div class="reswrap" style="margin-top:10px"><div class="reshead">相关疑问</div>'+
+        fq.map(function(f,i){
+          return '<div class="rescard"><h5>'+esc2(f.q)+'</h5>'+
+                 '<button class="go" data-fq="'+i+'">看这条回答 →</button></div>';
+        }).join('')+'</div>';
+    }
+    b.innerHTML=md(acc)+srcBlock(picks.slice(0,2).map(function(x){ return {a:x.a, para:''}; }))+tail;
+    bindSrc(b);
+    b.querySelectorAll('.go[data-fq]').forEach(function(btn){
+      btn.onclick=function(){ const f=fq[+btn.dataset.fq]; if(f) faqDetailOpen(f); };
+    });
+    chat.scrollTop=chat.scrollHeight;
     noteTurn(q, b.innerHTML, true);
     return;
   }
@@ -3604,23 +3642,36 @@ function renderSearch(query){
   const toks = String(query||'').split(/[\s,，、;；]+/).filter(Boolean);
   const res = kwSearch(query).slice(0,8);
   const pool = kbAll();
+  let fq=[];
+  try{ fq=faqHits(query,3); }catch(e){ fq=[]; }
   if(chat.querySelector('.empty')) chat.innerHTML='';
   const w=el('div','msg ai');
-  if(!res.length){
+  if(!res.length && !fq.length){
     w.appendChild(el('div','bub','<div class="resempty">没找到「'+esc2(query)+'」。<br>换个词试试，或者切「AI检索」把整句说出来。<br>'+
       '<span style="color:#6c727c;font-size:11.5px">当前共 '+pool.length+' 篇'+(MODE==='uni'?'大学':'高中')+'资料</span></div>'));
     chat.appendChild(w); chat.scrollTop=chat.scrollHeight;
     noteTurn(query, '关键词 · 没找到：'+query, false);
     return;
   }
-  let h='<div class="reswrap"><div class="reshead">关键词 · 命中 <b>'+res.length+'</b> 篇　共 '+pool.length+' 篇资料</div>';
-  res.forEach(function(r){
-    h+='<div class="rescard"><h5>'+esc2(r.a.t)+
-       (r.a.sc?'<span class="tag">'+esc2(r.a.sc)+'</span>':'')+'</h5>'+
-       '<p>'+r.snip+'</p>'+
-       '<button class="go" data-art="'+esc2(r.a.s)+'" data-kw="'+esc2(toks.join('|'))+'">看原文（标黄关键词）→</button></div>';
-  });
-  h+='</div>';
+  let h='';
+  if(res.length){
+    h+='<div class="reswrap"><div class="reshead">关键词 · 命中 <b>'+res.length+'</b> 篇　共 '+pool.length+' 篇资料</div>';
+    res.forEach(function(r){
+      h+='<div class="rescard"><h5>'+esc2(r.a.t)+
+         (r.a.sc?'<span class="tag">'+esc2(r.a.sc)+'</span>':'')+'</h5>'+
+         '<p>'+r.snip+'</p>'+
+         '<button class="go" data-art="'+esc2(r.a.s)+'" data-kw="'+esc2(toks.join('|'))+'">看原文（标黄关键词）→</button></div>';
+    });
+    h+='</div>';
+  }
+  if(fq.length){
+    h+='<div class="reswrap"'+(res.length?' style="margin-top:10px"':'')+'><div class="reshead">疑问 · 命中 <b>'+fq.length+'</b> 条</div>';
+    fq.forEach(function(f,i){
+      h+='<div class="rescard"><h5>'+esc2(f.q)+'</h5>'+
+         '<button class="go" data-fq="'+i+'">看这条回答 →</button></div>';
+    });
+    h+='</div>';
+  }
   w.appendChild(el('div','bub',h));
   chat.appendChild(w);
   chat.querySelectorAll('.go[data-art]').forEach(function(b){
@@ -3629,6 +3680,12 @@ function renderSearch(query){
       if(!a) return;
       const ws=(b.dataset.kw||'').split('|').filter(Boolean);
       kbOpenArt(a, ws.length?{mode:'kw', words:ws}:null);
+    };
+  });
+  chat.querySelectorAll('.go[data-fq]').forEach(function(b){
+    b.onclick=function(){
+      const f=fq[+b.dataset.fq];
+      if(f) faqDetailOpen(f);
     };
   });
   chat.scrollTop=chat.scrollHeight;
@@ -5343,7 +5400,7 @@ function faqLoad(){
     const k=String(f.q||'').replace(/\s+/g,'').slice(0,14);
     if(!k||seen[k]) return; seen[k]=1;
     // 重写过的答案优先（更详细、更贴问题）
-    if(FIX[f.q]) f=Object.assign({},f,{a:FIX[f.q]});
+    if(!f.x && FIX[f.q]) f=Object.assign({},f,{a:FIX[f.q]});   // 新疑问篇（x=1）原样显示，不许被旧的重写覆盖
     if(f.art && OV[f.art]) f=Object.assign({},f,{a:OV[f.art].a, fix:OV[f.art].fix});
     out.push(f);
   });
@@ -5499,16 +5556,12 @@ $('#faqBack').onclick=()=>{$('#faqTitle').textContent='常见疑问';
   $('#faqList').style.display='';
   try{ $('#faqRefresh').style.display=''; }catch(e){}
   $('#sheetFaq .card').scrollTop=0};
-$('#faqList').addEventListener('click',e=>{
-  if(e.target.closest('#faqMoreBtn')){ FAQ_ALLMODE=true; faqListRender(); return; }
-  if(e.target.closest('#faqBackGrp')){ FAQ_ALLMODE=false; faqListRender(); return; }
-  const gh=e.target.closest('.mmh');
-  if(gh){ const b=gh.parentNode; if(b) b.classList.toggle('on'); return; }
-  const d=e.target.closest('.faqitem,.mmklink'); if(!d)return;
-  const f=faqShown[+d.dataset.i]; if(!f)return;
+/* 打开一条疑问的详细说明（列表、关键词检索、AI 检索共用） */
+function faqDetailOpen(f, t){
+  if(!f) return;
   $('#faqTitle').textContent='详细说明';
   try{ $('#faqRefresh').style.display='none'; }catch(e){}
-  $('#faqDq').textContent=d.dataset.t||f._t||f.q;
+  $('#faqDq').textContent=t||f._t||f.q;
   try{
     const sv=f.fix||((MODE==='uni'?(window.__SOLVEU__||{}):(window.__SOLVE__||{}))[f.src||'']);
     const box2=$('#faqSolve');
@@ -5524,7 +5577,7 @@ $('#faqList').addEventListener('click',e=>{
   // 详细说明：优先用重写好的完整解答（读完资料后提炼的结论/机制/动作/自查/坑），
   // 没有重写过的才用原来的答案
   let deep='';
-  try{ deep=((window.__FAQ_DEEP__||{})[MODE==='uni'?'uni':'hs']||{})[f.q]||''; }catch(e){}
+  try{ deep=f.x?'':(((window.__FAQ_DEEP__||{})[MODE==='uni'?'uni':'hs']||{})[f.q]||''); }catch(e){}
   let extraHTML='';
   const shown=deep||String(f.a||'');
   if(!deep && shown.trim().length<180){
@@ -5562,6 +5615,16 @@ $('#faqList').addEventListener('click',e=>{
   }catch(e){}
   $('#faqList').style.display='none';
   $('#faqDetail').style.display='';
+}
+
+$('#faqList').addEventListener('click',e=>{
+  if(e.target.closest('#faqMoreBtn')){ FAQ_ALLMODE=true; faqListRender(); return; }
+  if(e.target.closest('#faqBackGrp')){ FAQ_ALLMODE=false; faqListRender(); return; }
+  const gh=e.target.closest('.mmh');
+  if(gh){ const b=gh.parentNode; if(b) b.classList.toggle('on'); return; }
+  const d=e.target.closest('.faqitem,.mmklink'); if(!d)return;
+  const f=faqShown[+d.dataset.i]; if(!f)return;
+  faqDetailOpen(f, d.dataset.t);
   $('#sheetFaq .card').scrollTop=0;
 });
 // 旧的“保存档案”表单已换成诊断问卷，这里不再需要
