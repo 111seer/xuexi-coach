@@ -1702,6 +1702,7 @@ function resetRetrievalCaches(){
   BIGRAM_DF=null; BIGRAM_N=0; BIGRAM_MODE=null;
   KWIDX=null; KWIDX_MODE=null;
   _CIDF=null; _CIDFMODE=null;
+  _FIDF=null; _FIDFMODE=null;
   _CATCACHE=null; _CATMODE=null;
 }
 function kbAll(){ return MODE==='uni' ? (window.__KBUNI__||[]) : (window.__KBTEXT__||[]); }
@@ -2027,7 +2028,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.10.14';
+const APP_VER='1.10.15';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -2798,8 +2799,90 @@ function faqConcepts(text){
 }
 
 /* 疑问检索：给关键词检索和 AI 检索共用，按问句＋答案打分 */
+/* ===== 疑问判断卡（和知识库文章卡同一套打分） ===== */
+function faqCardMap(){ return window.__FAQCARD__||{}; }
+function faqCardFields(it){
+  const c=faqCardMap()[it.id]||{};
+  return [
+    [(c.sym||[]).join(' '), 4.0],                         // 学生原话（最像提问）
+    [String(it.q||''), 3.2],                              // 原标题
+    [String(c.core||''), 2.8],                            // 核心判断
+    [(c.main||'')+' '+(c.chk||''), 2.0],
+    [(c.tags||[]).join(' '), 1.4],
+    [String(it.a||'').slice(0,1200), 0.7]                 // 正文也参与，降权
+  ];
+}
+function faqCardIDF(){
+  if(_FIDF && _FIDFMODE===MODE) return _FIDF;
+  const df={}; let n=0;
+  faqAll().forEach(function(it){
+    if(!it||!it.x) return;
+    n++;
+    const seen={};
+    faqCardFields(it).forEach(function(f){
+      bg2(f[0]).forEach(function(g){ if(!seen[g]){ seen[g]=1; df[g]=(df[g]||0)+1; } });
+    });
+  });
+  _FIDF={df:df, n:Math.max(1,n)}; _FIDFMODE=MODE;
+  return _FIDF;
+}
+function faqCardSearch(query, n){
+  const cards=faqCardMap();
+  const items=faqAll().filter(function(f){ return f&&f.x; });
+  if(!items.length || !Object.keys(cards).length) return null;
+  // 口语归一：咋/啥/「咋整」这些说法统一成常见写法，不然和标题里的字对不上
+  let q0=String(query||'')
+    .replace(/咋整|咋办/g,'怎么办').replace(/该咋/g,'该怎么')
+    .replace(/咋/g,'怎么').replace(/啥/g,'什么')
+    .replace(/为啥/g,'为什么').replace(/老是|总是/g,'总')
+    .replace(/我到底|到底/g,'').replace(/啊|呀|呢|吧/g,'');
+  const qb=[];
+  const addq=function(g){ if(g && qb.indexOf(g)<0) qb.push(g); };
+  bg2(q0).forEach(addq);
+  conceptWords(q0).forEach(function(w){ bg2(w).forEach(addq); });
+  // 疑问概念表：命中一个概念，把同类的说法都算上
+  const qc=faqConcepts(q0);
+  Object.keys(qc).forEach(function(ci){
+    (FAQ_CONCEPT[+ci][1]||[]).forEach(function(w){ bg2(w).forEach(addq); });
+  });
+  tagsOf(q0).forEach(function(t){ bg2(t).forEach(addq); });
+  if(!qb.length) return [];
+  const idf=faqCardIDF();
+  const qt=tagsOf(q0);
+  const out=[];
+  items.forEach(function(it){
+    const c=cards[it.id]||{};
+    const f=faqCardFields(it).map(function(x){ return {bg:bg2(x[0]), w:x[1]}; });
+    let sc=0, hit=0, strong=0;
+    qb.forEach(function(g){
+      const w=Math.log((idf.n+1)/((idf.df[g]||0)+1))+0.35;
+      let best=0;
+      f.forEach(function(F){ if(F.bg.indexOf(g)>=0 && F.w>best) best=F.w; });
+      if(best>0){ sc+=best*w; hit++; if(best>=2.4) strong++; }
+    });
+    if(!hit) return;
+    sc *= (0.2+0.8*hit/qb.length);   // 覆盖得越多越靠前，覆盖少的明显压下去
+    if(strong<1) sc*=0.55;                 // 只命中细碎词的，压下去
+    const ct=c.tags||[];
+    let shared=0;
+    qt.forEach(function(t){ if(ct.indexOf(t)>=0) shared++; });
+    if(qt.length){
+      if(shared) sc *= (1+0.85*shared);
+      else sc *= 0.38;
+    }
+    out.push({it:it, sc:sc, hit:hit, strong:strong});
+  });
+  out.sort(function(a,b){ return b.sc-a.sc; });
+  // 分数太低就不给（宁可空着，不许乱给）
+  const top=out.length?out[0].sc:0;
+  const picked=out.filter(function(x){ return x.sc>=Math.max(5, top*0.22); });
+  return picked.slice(0, n||3).map(function(x){ return x.it; });
+}
+
 function faqHits(query, n){
   try{
+    const cardRes=faqCardSearch(query, n);
+    if(cardRes) return cardRes;
     const kws=keywords(query,6);
     if(!kws.length) return [];
     let all=faqAll();
@@ -3332,6 +3415,7 @@ async function rerankParas(q, hits, ins){
 
 /* ===== 检索卡：每篇压成「解决的问题（含学生原话）／要点／高频概念」，按字段加权打分 ===== */
 var _CIDF=null, _CIDFMODE=null;
+var _FIDF=null, _FIDFMODE=null;   // 疑问判断卡的 IDF
 function cardMap(){
   try{ var all=window.__KBCARD__||{}; return all[MODE==='uni'?'uni':'hs']||{}; }catch(e){ return {}; }
 }
@@ -5783,7 +5867,7 @@ document.querySelectorAll('.sheet').forEach(function(sh){
   // 第一批：高中正文 + 解题 + 分段（约 1.1MB 压缩后）
   var MUST=['kbtext.js','kbsolve.js','subj.js','band.js'];
   // 第二批（首屏后空闲再拉）：疑问数据、卡片、规划等
-  var SOON=['faqdata.js','faqgroup.js','faqmore.js','faqauto.js','faqfix.js','cards.js','findsrc.js',
+  var SOON=['faqdata.js','faqgroup.js','faqcard.js','faqmore.js','faqauto.js','faqfix.js','cards.js','findsrc.js',
             'kb_checklist.js','plan_detail.js','misdata.js','kbsec.js','plantext.js','planmap.js','kbcard.js'];
   // 第三批（用到才拉）：大学一套、疑问的详细解答
   var LATER={
