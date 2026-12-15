@@ -2026,7 +2026,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.10.10';
+const APP_VER='1.10.11';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -2758,14 +2758,27 @@ function faqHits(query, n){
   try{
     const kws=keywords(query,6);
     if(!kws.length) return [];
-    const all=faqAll();
+    let all=faqAll();
     if(!all||!all.length) return [];
+    // 高中：只在正式疑问篇（x=1）里找，别让旧自动条目抢到前面；一条都没命中再放开
+    if(MODE!=='uni' && all.some(function(f){ return f&&f.x; })){
+      const fresh=all.filter(function(f){ return f&&f.x; });
+      all=fresh;
+    }
+    // 基础词（原话里的两字词）和联想词（扩展出来的同义说法）分开算：
+    // 基础词决定像不像，联想词只在基础词沾边时加分
+    const base=kws.filter(function(k){ return !k.exp; });
+    const exp=kws.filter(function(k){ return k.exp; });
+    const btot=kwTotal(base)||1, etot=kwTotal(exp)||1;
     const arr=[];
     all.forEach(function(f){
       if(!f||!f.q) return;
       const a=String(f.a||'').slice(0,1400);
-      const s=scoreKW(String(f.q),kws)*1.5 + scoreKW(a,kws)*0.5;
-      if(s>0) arr.push({f:f,s:s});
+      const sq=scoreKW(String(f.q),base)/btot;
+      const eq=exp.length?scoreKW(String(f.q),exp)/etot:0;
+      const sa=Math.min(1, scoreKW(a,base)/btot);
+      const s=sq + eq*0.35 + sa*0.2;
+      if(s>=0.32) arr.push({f:f,s:s});
     });
     arr.sort(function(x,y){ return y.s-x.s; });
     return arr.slice(0,n||3).map(function(x){ return x.f; });
