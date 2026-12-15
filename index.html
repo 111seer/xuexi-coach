@@ -2026,7 +2026,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.10.11';
+const APP_VER='1.10.12';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -2753,6 +2753,49 @@ function matchFAQ(q){
     return {q:best.q, src:best.src||'', a:ans, score:bestS, cov:cov};
   }catch(e){ return null; }
 }
+/* 疑问检索用的「概念同义词表」：学生的口语说法 → 同一类处境。
+   只在疑问检索里用；命中是加分项，不会凭空把一个不相关的问题推上来。 */
+const FAQ_CONCEPT=[
+ ['记忆',['背书','背单词','背诵','记不住','记性','忘光','遗忘','背了就忘','昨天背','背东西','背了']],
+ ['考试紧张',['紧张','手抖','脑子空白','心态','崩','慌','发挥失常','一考就砸','一考就崩','考砸','对答案','考场']],
+ ['提分',['提分','涨分','分数不动','成绩不动','没进步','白学','分数上不去','成绩卡住']],
+ ['手机',['手机','自控','玩手机','刷手机','放不下']],
+ ['拖延',['拖延','开始不了','迈不出','拖到','不想动','动不起来','启动']],
+ ['内耗',['内耗','想太多','静不下心','自我怀疑','自责','焦虑','胡思乱想']],
+ ['听不懂',['听不懂','没听懂','听不明白','跟不上课']],
+ ['错题',['错题','错题本','改错','订正','复盘']],
+ ['睡眠',['失眠','睡不着','熬夜','睡不好','犯困','睡不够','睡几个小时']],
+ ['基础',['基础差','基础太差','零基础','基础不好','基础很差','从哪开始']],
+ ['计划',['计划','规划','安排','任务']],
+ ['作业',['作业','写不完','任务太多']],
+ ['走神',['走神','注意力','专注','分心','坐不住']],
+ ['放弃',['放弃','想放弃','不想学','摆烂','没动力','动力']],
+ ['考试',['考试','月考','周考','模考','大考','一模','二模']],
+ ['家长',['家长','爸妈','父母','比较']],
+ ['同学',['同学','朋友','人际','孤立']],
+ ['高考倒计时',['倒计时','还剩几天','最后一百天','来得及吗','来不及','高三','高考']],
+ ['目标分数',['目标','定多高','考多少','多少分','提多少']],
+ ['刷题',['刷题','刷卷','套卷','做题','题海','刷整套','刷很多题']],
+ ['语文',['语文','作文','文言文','古诗','阅读理解']],
+ ['数学',['数学','大题','函数','几何','导数','数列']],
+ ['英语',['英语','单词','完形','语法','听力']],
+ ['物理',['物理','模型','受力','电路','力学']],
+ ['化学',['化学','方程式','元素周期','实验']],
+ ['生物',['生物','细胞','遗传','代谢']],
+ ['史政地',['历史','政治','地理','史政','答题模板']]
+];
+function faqConcepts(text){
+  const t=String(text||'');
+  const out={};
+  for(let i=0;i<FAQ_CONCEPT.length;i++){
+    const keys=FAQ_CONCEPT[i][1];
+    for(let j=0;j<keys.length;j++){
+      if(t.indexOf(keys[j])>=0){ out[i]=1; break; }
+    }
+  }
+  return out;
+}
+
 /* 疑问检索：给关键词检索和 AI 检索共用，按问句＋答案打分 */
 function faqHits(query, n){
   try{
@@ -2770,6 +2813,8 @@ function faqHits(query, n){
     const base=kws.filter(function(k){ return !k.exp; });
     const exp=kws.filter(function(k){ return k.exp; });
     const btot=kwTotal(base)||1, etot=kwTotal(exp)||1;
+    const qc=faqConcepts(query);
+    const qcList=Object.keys(qc);
     const arr=[];
     all.forEach(function(f){
       if(!f||!f.q) return;
@@ -2777,8 +2822,17 @@ function faqHits(query, n){
       const sq=scoreKW(String(f.q),base)/btot;
       const eq=exp.length?scoreKW(String(f.q),exp)/etot:0;
       const sa=Math.min(1, scoreKW(a,base)/btot);
-      const s=sq + eq*0.35 + sa*0.2;
-      if(s>=0.32) arr.push({f:f,s:s});
+      let s=sq*0.45 + eq*0.2 + sa*0.15;
+      if(qcList.length){
+        const fqC=faqConcepts(f.q), faC=faqConcepts(a);
+        let cq=0, ca=0;
+        qcList.forEach(function(ci){ if(fqC[ci]) cq++; if(faC[ci]) ca++; });
+        const cr=cq/qcList.length, ar=ca/qcList.length;
+        if(cq===0) s*=0.35;              // 概念一个都对不上：基本判无关，压下去
+        s += cr*1.1 + ar*0.25;           // 概念对上了才是主分
+      }
+      const cut = qcList.length ? 0.45 : 0.32;
+      if(s>=cut) arr.push({f:f,s:s});
     });
     arr.sort(function(x,y){ return y.s-x.s; });
     return arr.slice(0,n||3).map(function(x){ return x.f; });
