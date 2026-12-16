@@ -111,9 +111,13 @@ body.uni .aicard .go{color:#8bb0dc}
 .kbfull p.hlparaP{background:rgba(255,214,10,.12);border-left:2px solid rgba(255,214,10,.6);
   padding:8px 10px;border-radius:6px}
 .resempty{font-size:12.8px;color:#9aa1ac;line-height:1.9}
-.modebtn{position:relative;padding:5px 12px!important;font-size:12px!important;letter-spacing:.04em;
-  border-radius:999px!important;border:1px solid rgba(201,175,131,.45)!important;color:#d8c39a!important}
-body.uni .modebtn{border-color:rgba(139,176,220,.5)!important;color:#b9d0e8!important}
+.modebtn{display:inline-flex;align-items:center;gap:2px;padding:2px!important;font-size:11px!important;letter-spacing:.02em;
+  border-radius:999px!important;border:1px solid rgba(201,175,131,.30)!important;background:rgba(255,255,255,.02)}
+.modebtn .mopt{padding:3px 7px;border-radius:999px;line-height:1.4;color:#7c8794;font-weight:400}
+.modebtn .mopt.on{background:rgba(201,175,131,.18);color:#ead9b8;font-weight:600}
+body.uni .modebtn{border-color:rgba(139,176,220,.35)!important}
+body.uni .modebtn .mopt.on{background:rgba(139,176,220,.20);color:#dcebfb}
+@media (max-width:360px){.modebtn .mopt{padding:3px 6px;font-size:10.5px}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-overflow-scrolling:auto;background:var(--bg);color:var(--fg);
   font:15px/1.75 -apple-system,"PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;
@@ -132,6 +136,12 @@ header{position:relative;z-index:70;display:flex;flex-direction:column;
 .hnavbtn{background:none;border:0;padding:0;color:#8C929C;font:inherit;font-size:13px;
   letter-spacing:.04em;line-height:1.4}
 .hnavbtn:active{color:var(--fg)}
+.hnavtools{display:flex;align-items:center;gap:8px;margin-left:auto;padding-left:16px;position:relative}
+.hnavtools:before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:1px;height:14px;background:rgba(255,255,255,.12)}
+.hnavtools .hnavbtn{flex:0 0 auto;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:999px;
+  padding:5px 10px;color:#9aa7b8;font-size:11.5px;letter-spacing:.02em}
+.hnavtools .hnavbtn:active{background:rgba(255,255,255,.07);color:var(--fg)}
+@media (max-width:360px){.hnav{gap:14px}.hnavtools{padding-left:12px;gap:6px}.hnavtools .hnavbtn{padding:5px 8px;font-size:11px}}
 .logo{width:32px;height:32px;border-radius:10px;background:#20262f;
   border:1px solid rgba(201,174,121,.22);
   display:grid;place-items:center;font-weight:600;color:#e2d5bb;font-size:15px;letter-spacing:0}
@@ -762,7 +772,7 @@ input,textarea{font-size:16px}
       <h1>学习教练</h1>
       <small>只说怎么学，不替你解题</small>
     </div>
-    <button class="hbtn modebtn" id="btnMode">大学</button>
+    <button class="hbtn modebtn" id="btnMode" type="button" aria-label="切换学段"><span class="mopt on" data-mode="hs">高中</span><span class="mopt" data-mode="uni">大学</span></button>
     <button class="hbtn" id="btnCfg">设置</button>
   </div>
   <nav class="hnav">
@@ -1565,7 +1575,14 @@ function showPlanTextAt(anchor){
 function applyMode(){
   try{ document.body.classList.toggle('uni', MODE==='uni'); }catch(e){}
   var b=document.getElementById('btnMode');
-  if(b) b.textContent = (MODE==='uni'?'高中':'大学');
+  if(b){
+    var mo = b.querySelectorAll('.mopt');
+    for(var mi = 0; mi < mo.length; mi++){
+      var isOn = (mo[mi].getAttribute('data-mode') === MODE);
+      mo[mi].classList.toggle('on', isOn);
+    }
+    b.setAttribute('aria-label', MODE==='uni' ? '当前大学，点一下切到高中' : '当前高中，点一下切到大学');
+  }
   var sub=document.querySelector('.hmeta small');
   if(sub) sub.textContent = (MODE==='uni'?'大学四年怎么过，从认知到求职':'只说怎么学，不替你解题');
   var h1=document.querySelector('.hmeta h1');
@@ -2037,7 +2054,7 @@ setTimeout(function(){
 
 
 /* ============ 版本更新提示 ============ */
-const APP_VER='1.10.17';
+const APP_VER='1.10.18';
 let updBusy=false;
 function showUpdBar(j){
   if(document.getElementById('updBar')) return;
@@ -2118,7 +2135,7 @@ function endpoint(cfgv){
 }
 
 /* APK 内（file://）用 XHR 流式：WebView 的 universal-access 只对 XHR 可靠生效 */
-function streamXHR(cfgv, msgsPayload, onDelta){
+function streamXHR(cfgv, msgsPayload, onDelta, timeoutMs){
   return new Promise((resolve,reject)=>{
     const ep=endpoint(cfgv);
     const xhr=new XMLHttpRequest();
@@ -2140,7 +2157,7 @@ function streamXHR(cfgv, msgsPayload, onDelta){
         }catch(e){}
       }
     };
-    xhr.timeout = 45000;   // 手机弱网常见：不设超时会永远挂着，按钮一直灰
+    xhr.timeout = timeoutMs || 45000;   // 手机弱网常见：不设超时会永远挂着，按钮一直灰
     xhr.open('POST', ep.url, true);
     Object.keys(ep.hdr).forEach(k=>xhr.setRequestHeader(k,ep.hdr[k]));
     xhr.onprogress=()=>{
@@ -5982,5 +5999,8 @@ setTimeout(function(){
   }catch(e){}
 }, 0);
 </script>
+<script src="qrcode.js"></script>
+<script src="dash.all.min.js"></script>
+<script src="bili.js"></script>
 </body>
 </html>
