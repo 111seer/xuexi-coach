@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8">
+<style>
+ html,body{margin:0;background:#111}
+ #wrap{position:fixed;inset:0;overflow:hidden}
+ iframe{width:900px;height:1400px;border:0;transform:scale(.58);transform-origin:0 0}
+ #o{position:fixed;right:0;bottom:0;left:0;background:#000d;color:#0f0;font:12px/1.5 monospace;
+   padding:8px;white-space:pre-wrap;max-height:34vh;overflow:auto;z-index:9}
+</style>
+<div id="wrap"><iframe id="f" src="/index.html"></iframe></div>
+<div id="o">…</div>
+<script>
+var f=document.getElementById('f');
+f.onload=function(){
+  var w=f.contentWindow,d=f.contentDocument,L=[];
+  var t=setInterval(function(){
+    if(!(w.__KBTEXT__&&w.__KBTEXT__.length)) return;
+    clearInterval(t);
+    setTimeout(function(){
+      try{
+        var a=w.kbAll()[10];
+        w.kbOpenArt(a,{mode:'kw',words:['学习']});
+        setTimeout(function(){
+          var card=d.querySelector('#sheetKB .card'), pane=d.querySelector('#kbRead'), body=d.querySelector('#kbBody');
+          var r=function(e){ if(!e) return '-'; var b=e.getBoundingClientRect(); return Math.round(b.top)+'~'+Math.round(b.bottom)+(e.scrollHeight>e.clientHeight+2?' 可滚':' 不可滚'); };
+          L.push('视口 '+d.documentElement.clientWidth+'x'+d.documentElement.clientHeight);
+          L.push('卡片 '+r(card));
+          L.push('kbRead '+r(pane)+' scrollH='+pane.scrollHeight+' clientH='+pane.clientHeight);
+          L.push('kbbody '+r(d.querySelector('.kbbody')));
+          L.push('kbBody '+r(body)+' H='+body.scrollHeight);
+          L.push('卡片自身可滚? '+(card.scrollHeight>card.clientHeight+2));
+          document.getElementById('o').textContent=L.join('\n');
+        },900);
+      }catch(e){ document.getElementById('o').textContent='ERR '+e.message; }
+    },600);
+  },250);
+};
+</script>
