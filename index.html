@@ -5899,7 +5899,8 @@ document.querySelectorAll('.sheet').forEach(function(sh){
 
 // 先出界面，知识库和检索随后到（不阻塞首屏）
 (function(){
-  try{ if(location.protocol==='https:'||location.protocol==='http:'){ navigator.serviceWorker.register('./sw.js').catch(function(){}); } }catch(e){}
+  try{ if(location.protocol==='https:'||location.protocol==='http:'){ navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(function(reg){ try{ reg.update(); }catch(e){} }).catch(function(){}); } }catch(e){}
+  try{ if(navigator.storage && typeof navigator.storage.persist==='function'){ navigator.storage.persist().catch(function(){}); } }catch(e){}
   try{ boot(); }catch(e){}
   try{ applyMode(); }catch(e){}
   var _bm=document.getElementById('btnMode');
@@ -5999,8 +6000,6 @@ setTimeout(function(){
   }catch(e){}
 }, 0);
 </script>
-<script src="qrcode.js"></script>
-<script src="dash.all.min.js"></script>
 <script src="bili.js"></script>
 </body>
 </html>
