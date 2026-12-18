@@ -8,6 +8,7 @@ const INDEX = new URL('index.html', SCOPE).href;
 const FORCE = ['index.html','bili.js','download.html'];
 // 下面这些是网页版实际会用到的文件（不含安卓安装包、单文件网页版、调试页和已移除的看网课脚本）
 const ASSETS = [
+  'loading.js',
   "apple-touch-icon.png",
   "band.js",
   "bili.js",
