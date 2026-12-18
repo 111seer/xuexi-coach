@@ -38,18 +38,11 @@ details a{color:var(--acc)}
 <body>
 <div id="ios">
   <h1>学习教练</h1>
-  <p class="sub">这是安卓安装包。iPhone 装不了，用网页版一样。</p>
-
-  <a class="btn primary" href="../">打开网页版 <small>推荐</small></a>
-
+  <p class="sub">iPhone / iPad 版已停止使用。</p>
   <div class="note">
-    <b>怎么用得顺手：</b><br>
-    Safari 打开后点底部中间的<b>分享</b>按钮 → <b>添加到主屏幕</b>。
-    加到桌面以后点开就是全屏的，图标也在桌面上，和 App 差不多。<br>
-    <b>加桌面还有个好处：</b>内容会存在手机里，第二次打开不用再等加载；
-    只在 Safari 里用的话，七天不碰会被系统清掉。
+    这个安装包只能在安卓手机上安装。<br>
+    请用安卓手机打开下载页安装；iPhone 暂不支持。
   </div>
-
   <details>
     <summary>我其实是要给安卓手机装 →</summary>
     <p>点下面的链接换成安卓页面：<a href="?a=1">看安卓安装包</a></p>
@@ -77,11 +70,11 @@ details a{color:var(--acc)}
     <b>装不上？</b><br>
     华为 / 鸿蒙：设置 → 系统和更新 → 纯净模式 → 关掉「增强防护」；
     再进 设置 → 安全 → 更多安全设置 → 安装外部来源应用 → 给浏览器打开开关。<br>
-    <b>不想装？</b>手机浏览器打开 <a href="../">网页版</a>，菜单里「添加到主屏幕」就能当 App 用。
+    <b>不想装？</b>目前只提供安卓安装包。
   </div>
 </div>
 
-<a class="back" href="../">← 回首页</a>
+
 
 <script>
 // iPhone / iPad：换成网页版引导（?a=1 可强制看安卓页）
@@ -102,10 +95,5 @@ try{
   });
 }catch(e){}
 
-if('serviceWorker' in navigator){
-  addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js').catch(function(){});
-  });
-}
 </script>
 </body></html>
