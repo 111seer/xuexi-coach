@@ -572,6 +572,8 @@ body.uni .lab:after{background:linear-gradient(90deg,rgba(139,176,220,.34),rgba(
   font:inherit;font-size:11.5px;padding:5px 10px;cursor:pointer;max-width:100%;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .srclink:active{border-color:rgba(201,175,131,.5);color:#e8ddc6}
+/* AI 检索的本地记忆 / API 缓存命中统计 */
+.aiusage{margin-top:9px;font-size:11px;color:var(--dim);letter-spacing:.02em;line-height:1.65}
 /* 扫码海报：手机上给别人看的，宽一点、白边留够 */
 .qrshare{display:block;width:100%;max-width:272px;margin:0 auto 6px;
   border-radius:12px;box-shadow:0 10px 26px rgba(0,0,0,.36)}
@@ -845,6 +847,9 @@ input,textarea{font-size:16px}
       <button class="sbtn" data-v="0">快速（直接回答）</button>
     </div>
     <div class="note">精准模式每问多 2–3 次调用，但会先改写问题、筛出最相关的几段资料，并在答案里标依据。</div>
+
+    <button class="btn ghost" id="clearAiMem" style="margin-top:10px">清除本地 AI 记忆</button>
+    <div class="note">只删 AI 检索在本机存的答案和选文缓存，不动 API 配置、对话和诊断历史。</div>
 
     <h3 style="margin-top:24px">已收录</h3>
     <div id="kbLine" style="font-family:ui-monospace,Menlo,monospace;font-size:12.5px;letter-spacing:.06em;color:#8b95a7">—</div>
@@ -2186,14 +2191,20 @@ function streamXHR(cfgv, msgsPayload, onDelta, timeoutMs){
   });
 }
 
-async function streamChat(cfgv, msgsPayload, onDelta){
+async function streamChat(cfgv, msgsPayload, onDelta, onUsage){
   const ep=endpoint(cfgv);
   const r=await fetch(ep.url,{method:'POST',headers:ep.hdr,
     body:JSON.stringify(ep.body({model:cfgv.model||'gpt-4o-mini',messages:msgsPayload,
       stream:true,temperature:parseFloat(cfgv.temperature||0.7)}))});
   if(!r.ok){ let t=''; try{t=await r.text()}catch(e){} throw new Error('API '+r.status+' '+t.slice(0,300)); }
   const rd=r.body.getReader(), dec=new TextDecoder();
-  let buf='';
+  let buf='', lastUsage=null, usageSent=false;
+  function flushUsage(){
+    if(lastUsage && typeof onUsage==='function' && !usageSent){
+      usageSent=true;
+      try{ onUsage(lastUsage); }catch(e){}
+    }
+  }
   for(;;){
     const {done,value}=await rd.read(); if(done)break;
     buf+=dec.decode(value,{stream:true});
@@ -2202,9 +2213,10 @@ async function streamChat(cfgv, msgsPayload, onDelta){
       const line=p.split('\n').find(x=>x.startsWith('data:'));
       if(!line)continue;
       const data=line.slice(5).trim();
-      if(data==='[DONE]')return;
+      if(data==='[DONE]'){ flushUsage(); return; }
       try{
         const j=JSON.parse(data);
+        if(j.usage) lastUsage=j.usage;
         if(j.type==='delta'){onDelta(j.text);continue}
         if(j.type==='error'){throw new Error(j.text)}
         const d=j.choices&&j.choices[0]&&j.choices[0].delta&&j.choices[0].delta.content;
@@ -2212,11 +2224,12 @@ async function streamChat(cfgv, msgsPayload, onDelta){
       }catch(e){ if(String(e.message||'').startsWith('API ')) throw e; }
     }
   }
+  flushUsage();
 }
 
 
 /* ============ 精准检索：改写 / 多路召回 / 重排 / 自检 ============ */
-function xhrOnce(messages, maxTokens, temp){
+function xhrOnce(messages, maxTokens, temp, onUsage){
   const c=cfg(), ep=endpoint(c);
   return new Promise((res,rej)=>{
     const xhr=new XMLHttpRequest();
@@ -2227,6 +2240,7 @@ function xhrOnce(messages, maxTokens, temp){
       if(xhr.status>=400){ rej(new Error('API '+xhr.status)); return; }
       try{
         const j=JSON.parse(xhr.responseText);
+        if(j.usage && typeof onUsage==='function'){ try{ onUsage(j.usage); }catch(e){} }
         const t=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'';
         res(t);
       }catch(e){ rej(new Error('解析失败')); }
@@ -2236,6 +2250,164 @@ function xhrOnce(messages, maxTokens, temp){
     xhr.send(JSON.stringify(ep.body({model:c.model,messages:messages,
       temperature:temp==null?0:temp, max_tokens:maxTokens||300, stream:false})));
   });
+}
+
+/* ============ AI 检索缓存：本地答案记忆 / API 命中统计 ============ */
+const XWW_AI_MEM_KEY='xww_ai_mem_v1', XWW_AI_SHORT_KEY='xww_ai_short_v1';
+const XWW_AI_MEM_TTL=30*24*3600*1000, XWW_AI_SHORT_TTL=7*24*3600*1000;
+const XWW_AI_MEM_MAX=80, XWW_AI_SHORT_MAX=120;
+var _xwwAiKbSig='', _xwwAiKbSigMode='', _xwwAiKbSigCount=-1;
+
+function aiKbSig(){
+  try{
+    var arts=kbAll();
+    if(_xwwAiKbSig && _xwwAiKbSigMode===MODE && _xwwAiKbSigCount===arts.length) return _xwwAiKbSig;
+    var h=2166136261>>>0;
+    function mix(s){
+      s=String(s||'');
+      for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; }
+    }
+    mix(MODE+'|'+arts.length+'|');
+    arts.forEach(function(a){ mix((a.s||'')+'|'+(a.t||'')+'|'); });
+    _xwwAiKbSig=MODE+':'+arts.length+':'+(h>>>0).toString(36);
+    _xwwAiKbSigMode=MODE; _xwwAiKbSigCount=arts.length;
+    return _xwwAiKbSig;
+  }catch(e){ return MODE; }
+}
+function aiNormQ(q){
+  return String(q||'').toLowerCase()
+    .replace(/[\s\u3000]+/g,' ')
+    .replace(/[，。！？、；：,.!?;:（）()【】\[\]「」『』“”"'’‘—\-…·]/g,'')
+    .replace(/\s+/g,' ').trim();
+}
+function aiCacheGet(key){
+  try{ var a=JSON.parse(localStorage.getItem(key)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; }
+}
+function aiCacheSet(key, arr){
+  var max=key===XWW_AI_MEM_KEY?XWW_AI_MEM_MAX:XWW_AI_SHORT_MAX;
+  arr=arr.slice(0,max);
+  try{ localStorage.setItem(key,JSON.stringify(arr)); }catch(e){}
+}
+function aiMemFind(q){
+  try{
+    var sig=aiKbSig(), nq=aiNormQ(q), now=Date.now();
+    var arr=aiCacheGet(XWW_AI_MEM_KEY), hit=null;
+    for(var i=0;i<arr.length;i++){
+      var x=arr[i];
+      if(x && x.sig===sig && x.q===nq && x.answer && (now-(x.at||0))<XWW_AI_MEM_TTL){ hit=x; break; }
+    }
+    if(!hit) return null;
+    hit.hits=(hit.hits||0)+1; hit.usedAt=now;
+    aiCacheSet(XWW_AI_MEM_KEY,arr);
+    return hit;
+  }catch(e){ return null; }
+}
+function aiMemSave(q, entry){
+  try{
+    var sig=aiKbSig(), nq=aiNormQ(q);
+    var arr=aiCacheGet(XWW_AI_MEM_KEY).filter(function(x){ return x && !(x.sig===sig && x.q===nq); });
+    arr.unshift(Object.assign({q:nq, sig:sig, at:Date.now(), hits:0},entry||{}));
+    aiCacheSet(XWW_AI_MEM_KEY,arr);
+  }catch(e){}
+}
+function aiShortFind(q){
+  try{
+    var sig=aiKbSig(), nq=aiNormQ(q), now=Date.now();
+    var arr=aiCacheGet(XWW_AI_SHORT_KEY);
+    for(var i=0;i<arr.length;i++){
+      var e=arr[i];
+      if(e && e.sig===sig && e.q===nq && Array.isArray(e.slugs) && (now-(e.at||0))<XWW_AI_SHORT_TTL) return e;
+    }
+  }catch(e){}
+  return null;
+}
+function aiShortSave(q, core, slugs){
+  try{
+    var sig=aiKbSig(), nq=aiNormQ(q);
+    var arr=aiCacheGet(XWW_AI_SHORT_KEY).filter(function(x){ return x && !(x.sig===sig && x.q===nq); });
+    arr.unshift({q:nq, sig:sig, core:String(core||''), slugs:(slugs||[]).filter(Boolean), at:Date.now()});
+    aiCacheSet(XWW_AI_SHORT_KEY,arr);
+  }catch(e){}
+}
+function aiUsageStart(){
+  return {hit:0, miss:0, prompt:0, output:0, cacheKnown:false, any:false, shortCached:false};
+}
+function aiUsageAdd(total, u){
+  if(!total || !u || typeof u!=='object') return total;
+  total.any=true;
+  var hit=null, miss=null, prompt=null, out=null;
+  if(u.prompt_cache_hit_tokens!=null) hit=Number(u.prompt_cache_hit_tokens);
+  else if(u.cache_read_input_tokens!=null) hit=Number(u.cache_read_input_tokens);
+  else if(u.prompt_tokens_details && u.prompt_tokens_details.cached_tokens!=null) hit=Number(u.prompt_tokens_details.cached_tokens);
+  if(u.prompt_cache_miss_tokens!=null) miss=Number(u.prompt_cache_miss_tokens);
+  if(u.prompt_tokens!=null) prompt=Number(u.prompt_tokens);
+  else if(u.input_tokens!=null) prompt=Number(u.input_tokens);
+  if(u.completion_tokens!=null) out=Number(u.completion_tokens);
+  else if(u.output_tokens!=null) out=Number(u.output_tokens);
+  if(hit!=null && isFinite(hit)){ total.hit+=Math.max(0,hit); total.cacheKnown=true; }
+  if(miss!=null && isFinite(miss)) total.miss+=Math.max(0,miss);
+  if(prompt!=null && isFinite(prompt)) total.prompt+=Math.max(0,prompt);
+  else if(hit!=null && miss!=null && isFinite(hit) && isFinite(miss)) total.prompt+=Math.max(0,hit)+Math.max(0,miss);
+  if(out!=null && isFinite(out)) total.output+=Math.max(0,out);
+  return total;
+}
+function aiTok(n){
+  n=Number(n)||0;
+  if(n>=1e9) return (n/1e9).toFixed(1).replace(/\.0$/,'')+'B';
+  if(n>=1e6) return (n/1e6).toFixed(1).replace(/\.0$/,'')+'M';
+  if(n>=1e3) return (n/1e3).toFixed(1).replace(/\.0$/,'')+'k';
+  return String(Math.round(n));
+}
+/* 命中率口径参考 DeepSeek Harness：部分命中不能四舍五入成 100%。 */
+function aiCacheHitPercent(cacheReadTokens, promptTokens, decimalPlaces){
+  if(!promptTokens) return null;
+  var missedInputTokens=promptTokens-cacheReadTokens;
+  if(missedInputTokens<=0) return '100';
+  decimalPlaces = decimalPlaces==null ? 1 : decimalPlaces;
+  var unitsPerPercent = decimalPlaces===0 ? 1 : 10;
+  var scale = unitsPerPercent*100, doubledScale=scale*2;
+  var denominatorQuotient=Math.floor(promptTokens/doubledScale);
+  var denominatorRemainder=promptTokens%doubledScale;
+  var lower=0, upper=scale, candidate, factor, threshold;
+  while(lower<upper){
+    candidate=Math.floor((lower+upper+1)/2);
+    factor=candidate*2-1;
+    threshold=factor*denominatorQuotient+Math.ceil(factor*denominatorRemainder/doubledScale);
+    if(cacheReadTokens>=threshold) lower=candidate; else upper=candidate-1;
+  }
+  function displayUnits(units){
+    if(decimalPlaces===0) return String(units);
+    var whole=Math.floor(units/10), tenths=units%10;
+    return tenths===0 ? String(whole) : whole+'.'+tenths;
+  }
+  var roundedUnits=lower, fullHitUnits=decimalPlaces===0?100:1000;
+  if(roundedUnits<fullHitUnits) return displayUnits(roundedUnits);
+  var distinguishingPlaces=1, scaledDoubleGap=missedInputTokens*200;
+  var denominatorTens=Math.floor(promptTokens/10);
+  while(scaledDoubleGap<=denominatorTens){ scaledDoubleGap*=10; distinguishingPlaces+=1; }
+  var denominatorOnes=promptTokens%10, roundedLoss=5;
+  for(var loss=1;loss<5;loss+=1){
+    factor=loss*2+1;
+    threshold=factor*denominatorTens+Math.floor(factor*denominatorOnes/10);
+    if(scaledDoubleGap<=threshold){ roundedLoss=loss; break; }
+  }
+  return '99.'+new Array(distinguishingPlaces).join('9')+(10-roundedLoss);
+}
+function aiUsageHTML(total){
+  if(!total || !total.any) return '';
+  var parts=[];
+  if(total.cacheKnown){
+    var p=total.prompt || (total.hit+(total.miss||0));
+    var pct=p>0 ? aiCacheHitPercent(total.hit,p,1) : null;
+    if(pct!=null) parts.push('API 缓存命中 '+pct+'%');
+  }
+  if(total.prompt>0) parts.push('输入 '+aiTok(total.prompt)+' tok');
+  if(total.output>0) parts.push('输出 '+aiTok(total.output)+' tok');
+  if(!parts.length) return '';
+  return '<div class="aiusage">'+parts.join(' · ')+'</div>';
+}
+function aiLocalNote(text){
+  return '<div class="aiusage">'+esc2(text)+'</div>';
 }
 
 /* ① 把问题改写成多个检索式 */
@@ -3614,22 +3786,37 @@ function compactCatalog(){
   return _CATCACHE;
 }
 /* 第一段：让模型在全目录上做语义选择，返回几篇候选（这是命中率的关键） */
-async function shortlistByModel(q){
+async function shortlistByModel(q, stats){
   const cat=compactCatalog();
-  const p='你在帮一个学生找资料。先看他真正卡在哪，再从目录里选出 6 篇最可能回答他的（按可能性排序）。\n'+
+  if(stats && !stats.force){
+    const hit=aiShortFind(q);
+    if(hit){
+      const by={}; kbAll().forEach(function(a){ by[a.s]=a; });
+      const arts=(hit.slugs||[]).map(function(s){ return by[s]; }).filter(Boolean);
+      if(arts.length){
+        stats.shortCached=true;
+        return {core:String(hit.core||''), arts:arts};
+      }
+    }
+  }
+  // 固定目录放前面、问题放最后：给 DeepSeek 的前缀缓存一个稳定大前缀。
+  const sys='你在帮一个学生找资料。先看他真正卡在哪，再从目录里选出 6 篇最可能回答他的（按可能性排序）。\n'+
     '只输出 JSON：{"core":"他真正的问题（10-25字）","pick":[序号,序号,...]}\n'+
     '宁可选得宽一点，同类的都选上，不要漏。\n\n'+
-    '他说：'+q+'\n\n目录（[序号]《标题》标签）：\n'+cat.lines.join('\n');
-  const t=await xhrOnce([{role:'user',content:p}],200,0.1);
+    '目录（[序号]《标题》标签）：\n'+cat.lines.join('\n');
+  const t=await xhrOnce([{role:'system',content:sys},{role:'user',content:'他说：'+q}],200,0.1,
+    function(u){ if(stats) aiUsageAdd(stats,u); });
   let j=null;
   try{ j=JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}')+1)); }catch(e){ return null; }
   const picks=(Array.isArray(j.pick)?j.pick:[])
     .map(function(i){ return cat.arts[+i]; }).filter(Boolean).slice(0,6);
-  return {core:String(j.core||'').slice(0,60), arts:picks};
+  const result={core:String(j.core||'').slice(0,60), arts:picks};
+  try{ if(picks.length) aiShortSave(q,result.core,picks.map(function(a){ return a.s; })); }catch(e){}
+  return result;
 }
 
 /* 读其中几篇，内化后回答：理解 → 结论 → 机制 → 动作 → 自查 → 泛化 */
-async function answerFromArticles(q, picks, onDelta){
+async function answerFromArticles(q, picks, onDelta, onUsage){
   const parts=picks.map(function(p,i){
     const a=p.a, c=p.card||{};
     const meta='【第'+(i+1)+'篇】《'+a.t+'》'+
@@ -3652,7 +3839,7 @@ async function answerFromArticles(q, picks, onDelta){
     '- 总共 420-600 字，不要感叹号。\n\n'+
     '资料：\n'+parts;
   await streamChat(cfg(),[{role:'system',content:sys},{role:'user',content:'我的情况：'+q}],
-    function(d){ onDelta(d); });
+    function(d){ onDelta(d); }, onUsage);
 }
 
 /* 读整篇再回答：一次调用，把原文放进上下文，让它自己组织语言 */
@@ -3704,6 +3891,31 @@ function bindSrc(scope){
   });
 }
 
+function aiPickObjects(slugs){
+  const by={}, cards=(window.__KBCARD__||{})[MODE==='uni'?'uni':'hs']||{};
+  kbAll().forEach(function(a){ if(a&&a.s) by[a.s]=a; });
+  return (slugs||[]).map(function(s){ return by[s]; }).filter(Boolean).map(function(a){
+    return {a:a, card:cards[a.s]||{}};
+  });
+}
+function aiFaqTail(fq){
+  if(!fq || !fq.length) return '';
+  return '<div class="reswrap" style="margin-top:10px"><div class="reshead">相关疑问</div>'+
+    fq.map(function(f,i){
+      return '<div class="rescard"><h5>'+esc2(f.q)+'</h5>'+
+             '<button class="go" data-fq="'+i+'">看这条回答 →</button></div>';
+    }).join('')+'</div>';
+}
+function aiRenderAnswer(b, answer, picks, fq, footer){
+  b.innerHTML=md(answer)+srcBlock((picks||[]).slice(0,2).map(function(x){ return {a:x.a, para:''}; }))+
+    aiFaqTail(fq)+(footer||'');
+  bindSrc(b);
+  b.querySelectorAll('.go[data-fq]').forEach(function(btn){
+    btn.onclick=function(){ const f=fq[+btn.dataset.fq]; if(f) faqDetailOpen(f); };
+  });
+  chat.scrollTop=chat.scrollHeight;
+}
+
 /* AI检索：理解问题 → 在资料里找到真正相关的段落 → 用自己的话回答（不是贴原句）
    有 Key：模型读资料后作答；没 Key：用疑问库里人写好的答案；都没有才退回最接近的一段 */
 async function renderLocate(q){
@@ -3715,6 +3927,19 @@ async function renderLocate(q){
 
   const c=cfg(); const hasKey=!!(c.api_key&&c.base_url);
   const pool=kbAll();
+  const aiStats=aiUsageStart();
+
+  /* ⓪ 本地答案库：同一学段、同一问法，直接走本机记忆，不调 API */
+  let mem=null;
+  try{ mem=aiMemFind(q); }catch(e){}
+  if(mem){
+    let fq=[];
+    try{ fq=faqHits(q,2); }catch(e){ fq=[]; }
+    aiRenderAnswer(b, mem.answer, aiPickObjects(mem.slugs), fq,
+      aiLocalNote('本地答案库命中 · 未调用 API'));
+    noteTurn(q, b.innerHTML, true);
+    return;
+  }
 
   /* ① 检索卡打分：每篇压成「解决的问题＋学生原话＋要点＋高频词」，按字段加权 */
   let cards=[];
@@ -3724,7 +3949,7 @@ async function renderLocate(q){
   /* ② 有 Key：模型在全目录上挑 6 篇 → 把这几篇读完 → 内化后回答 */
   if(hasKey){
     let picked=null, pickErr=null;
-    try{ picked=await shortlistByModel(q); }catch(e){ pickErr=e; }
+    try{ picked=await shortlistByModel(q, aiStats); }catch(e){ pickErr=e; }
     let picks=(picked&&picked.arts)||[];
     if(!picks.length){                    // 模型没选出来：用离线标签结果兜底
       picks=cards.slice(0,3).map(function(x){
@@ -3756,27 +3981,21 @@ async function renderLocate(q){
     try{
       await answerFromArticles(q, ctxPicks, function(d){
         acc+=d; b.innerHTML=md(acc); chat.scrollTop=chat.scrollHeight;
-      });
+      }, function(u){ aiUsageAdd(aiStats,u); });
     }catch(e){
       b.innerHTML='<div class="resempty">模型这次没连上（'+esc2(String((e&&e.message)||'').slice(0,60))+'）。<br>'+
         '去设置里检查 Key，或者切「关键词」按原词找。</div>';
       return;
     }
     if(!acc.trim()){ b.innerHTML='<div class="resempty">模型没给出内容，再点一次试试。</div>'; return; }
-    let tail='';
-    if(fq.length){
-      tail='<div class="reswrap" style="margin-top:10px"><div class="reshead">相关疑问</div>'+
-        fq.map(function(f,i){
-          return '<div class="rescard"><h5>'+esc2(f.q)+'</h5>'+
-                 '<button class="go" data-fq="'+i+'">看这条回答 →</button></div>';
-        }).join('')+'</div>';
-    }
-    b.innerHTML=md(acc)+srcBlock(picks.slice(0,2).map(function(x){ return {a:x.a, para:''}; }))+tail;
-    bindSrc(b);
-    b.querySelectorAll('.go[data-fq]').forEach(function(btn){
-      btn.onclick=function(){ const f=fq[+btn.dataset.fq]; if(f) faqDetailOpen(f); };
-    });
-    chat.scrollTop=chat.scrollHeight;
+    try{
+      aiMemSave(q,{answer:acc, core:core,
+        slugs:picks.map(function(x){ return x.a&&x.a.s; }).filter(Boolean),
+        usage:{hit:aiStats.hit, miss:aiStats.miss, prompt:aiStats.prompt, output:aiStats.output, cacheKnown:aiStats.cacheKnown}});
+    }catch(e){}
+    let foot=aiUsageHTML(aiStats);
+    if(aiStats.shortCached) foot+=aiLocalNote('检索目录命中本地缓存');
+    aiRenderAnswer(b, acc, picks, fq, foot);
     noteTurn(q, b.innerHTML, true);
     return;
   }
@@ -3787,7 +4006,7 @@ async function renderLocate(q){
   if(faq && faq.a && (faq.cov||0)>=0.52){
     let art=null;
     try{ art=faq.src?kbByTitle(faq.src):null; }catch(e){}
-    b.innerHTML=md(faq.a)+srcBlock(art?[{a:art,para:''}]:[]);
+    b.innerHTML=md(faq.a)+srcBlock(art?[{a:art,para:''}]:[])+aiLocalNote('本地答案库 · 未调用 API');
     bindSrc(b); chat.scrollTop=chat.scrollHeight;
     noteTurn(q, b.innerHTML, true);
     return;
@@ -3806,7 +4025,7 @@ async function renderLocate(q){
     if(cd.c.chk) h+='<p class="aisum">怎么算做到：'+esc2(cd.c.chk)+'</p>';
     if(!h) h='<p class="aisaid">'+esc2(a0?(a0.p||a0.t):'这一篇最接近')+'</p>';
     b.innerHTML='<div class="reshead">没接模型：这一篇最接近你问的</div>'+h+
-      srcBlock(a0?[{a:a0,para:''}]:[]);
+      srcBlock(a0?[{a:a0,para:''}]:[])+aiLocalNote('本地判断卡 · 未调用 API');
     bindSrc(b); chat.scrollTop=chat.scrollHeight;
     noteTurn(q, b.innerHTML, true);
     return;
@@ -5207,6 +5426,10 @@ $('#clearChat').onclick=function(){
   msgs=[]; try{ saveMsgs(); }catch(e){}
   try{ render(); }catch(e){}
   try{ toast('对话已清空'); }catch(_){}
+};
+$('#clearAiMem').onclick=function(){
+  try{ localStorage.removeItem(XWW_AI_MEM_KEY); localStorage.removeItem(XWW_AI_SHORT_KEY); }catch(e){}
+  try{ toast('本地 AI 记忆已清除'); }catch(_){}
 };
 $('#openHistD').onclick=function(){ openHist('d'); };
 $('#openHistC').onclick=function(){ openHist('c'); };
